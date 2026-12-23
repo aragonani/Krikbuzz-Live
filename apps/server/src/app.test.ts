@@ -1,0 +1,31 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import request from "supertest";
+import { healthResponseSchema } from "@krikbuzz/shared";
+import { createApp } from "./app";
+
+test("health contract returns status ok", async () => {
+  const response = await request(createApp("http://localhost:3000")).get("/api/health");
+  assert.equal(response.status, 200);
+  assert.deepEqual(response.body, { status: "ok" });
+  assert.equal(healthResponseSchema.safeParse(response.body).success, true);
+});
+
+test("malformed JSON and oversized bodies return client errors", async () => {
+  const app = createApp("http://localhost:3000");
+  const malformed = await request(app)
+    .post("/api/missing")
+    .set("Content-Type", "application/json")
+    .send("{");
+  assert.equal(malformed.status, 400);
+  const oversized = await request(app)
+    .post("/api/missing")
+    .send({ text: "x".repeat(17000) });
+  assert.equal(oversized.status, 413);
+});
+
+test("unknown endpoints return JSON 404", async () => {
+  const response = await request(createApp("http://localhost:3000")).get("/api/missing");
+  assert.equal(response.status, 404);
+  assert.deepEqual(response.body, { error: "Not found" });
+});
