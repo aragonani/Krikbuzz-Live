@@ -8,7 +8,7 @@ async function main() {
   const env = readEnv(process.env);
   await connectDatabase(env.MONGODB_URI);
   logger.info("Connected to MongoDB");
-  const server = createApp(env.CLIENT_ORIGIN).listen(env.PORT, () =>
+  const server = createApp(env.CLIENT_ORIGIN, env.JWT_SECRET).listen(env.PORT, () =>
     logger.info({ port: env.PORT }, "API listening"),
   );
   const shutdown = () => {
