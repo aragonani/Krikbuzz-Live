@@ -1,4 +1,31 @@
 import { model, Schema } from "mongoose";
+import type { InningsCard } from "@krikbuzz/shared";
+
+const cardSchema = new Schema<InningsCard>(
+  {
+    batters: [
+      {
+        _id: false,
+        name: String,
+        runs: Number,
+        balls: Number,
+        fours: Number,
+        sixes: Number,
+        out: Boolean,
+      },
+    ],
+    bowlers: [{ _id: false, name: String, legalBalls: Number, wickets: Number, runs: Number }],
+    lastBowler: String,
+    striker: Number,
+    nonStriker: Number,
+    extras: Number,
+    partnershipRuns: Number,
+    partnershipBalls: Number,
+    freeHit: Boolean,
+    recent: [String],
+  },
+  { _id: false },
+);
 
 const matchSchema = new Schema(
   {
@@ -12,7 +39,8 @@ const matchSchema = new Schema(
     runs: { type: Number, default: 0, min: 0, validate: Number.isSafeInteger },
     wickets: { type: Number, default: 0, min: 0, max: 10, validate: Number.isSafeInteger },
     legalBalls: { type: Number, default: 0, min: 0, validate: Number.isSafeInteger },
-    simulationRequestedAt: Date,
+    target: { type: Number, default: null, min: 1 },
+    card: cardSchema,
   },
   { timestamps: true, versionKey: false },
 );

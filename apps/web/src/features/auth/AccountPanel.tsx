@@ -58,7 +58,7 @@ export default function AccountPanel() {
         <p className="eyebrow">{user.role === "admin" ? "ADMIN" : "FAN"} ACCOUNT</p>
         <h2>Welcome, {user.name}</h2>
         <p>{user.email}</p>
-        <p role="status">You’re signed in. The match centre is coming soon.</p>
+        <p role="status">You’re signed in.</p>
         <button className="primary" onClick={signOut}>
           Sign out
         </button>

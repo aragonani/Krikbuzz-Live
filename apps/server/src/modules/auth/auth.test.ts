@@ -101,8 +101,9 @@ test("MongoDB integration", { skip: !uri && "Set TEST_MONGODB_URI to enable" }, 
     const listing = await api.get("/api/matches").expect(200);
     assert.equal(listing.body.matches[0].id, "demo");
     await api.post("/api/matches/missing/simulate").auth(token, { type: "bearer" }).expect(404);
-    await api.post(simulate).auth(token, { type: "bearer" }).expect(202);
-    assert.ok((await Match.findById("demo").orFail()).simulationRequestedAt);
+    const delivery = await api.post(simulate).auth(token, { type: "bearer" }).expect(202);
+    assert.equal(delivery.body.ball.seq, 1);
+    assert.equal((await Match.findById("demo").orFail()).seq, 1);
     await User.updateOne({ email }, { role: "fan" });
     await assert.rejects(seedAccounts(randomUUID(), password), { code: 11000 });
     await api.post(simulate).auth(token, { type: "bearer" }).expect(403);
@@ -115,8 +116,7 @@ test("MongoDB integration", { skip: !uri && "Set TEST_MONGODB_URI to enable" }, 
     async () => {
       const user = await User.findOne({ email: credentials.email }).orFail();
       const over = { matchId: "demo", cycle: 1, innings: 1, over: 0 };
-      const ball = { ...over, seq: 1, ball: 1, batsman: "A", bowler: "B", runs: 0, isLegal: true };
-      await Ball.create(ball);
+      const ball = await Ball.findOne({ matchId: "demo", seq: 1 }).select("-_id").lean().orFail();
       await assert.rejects(Ball.create({ ...ball, cycle: 2 }), { code: 11000 });
       const pick = { ...over, userId: user._id, bucket: "6-10" } as const;
       await Prediction.create(pick);
