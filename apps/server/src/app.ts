@@ -2,13 +2,17 @@ import cors from "cors";
 import express from "express";
 import { healthRouter } from "./modules/health/health.routes";
 import { handleError } from "./middleware/error";
+import { authRouter } from "./modules/auth/auth.routes";
+import { matchRouter } from "./modules/matches/match.routes";
 
-export function createApp(clientOrigin: string) {
+export function createApp(clientOrigin: string, secret: string) {
   const app = express();
   app.disable("x-powered-by");
   app.use(cors({ origin: clientOrigin }));
   app.use(express.json({ limit: "16kb" }));
   app.use("/api/health", healthRouter);
+  app.use("/api/auth", authRouter(secret));
+  app.use("/api/matches", matchRouter(secret));
   app.use((_req, res) => res.status(404).json({ error: "Not found" }));
   app.use(handleError);
   return app;

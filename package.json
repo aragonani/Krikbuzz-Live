@@ -9,6 +9,7 @@
     "node": ">=20.19.0"
   },
   "scripts": {
+    "seed": "npm run build -w @krikbuzz/shared && npm run seed -w @krikbuzz/server",
     "dev": "npm run build -w @krikbuzz/shared && concurrently -k -n shared,web,api -c yellow,cyan,green \"npm run dev -w @krikbuzz/shared\" \"npm run dev -w @krikbuzz/web\" \"npm run dev -w @krikbuzz/server\"",
     "build": "npm run build -w @krikbuzz/shared && npm run build -w @krikbuzz/server && npm run build -w @krikbuzz/web",
     "typecheck": "npm run build -w @krikbuzz/shared && npm run typecheck --workspaces --if-present",

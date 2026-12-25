@@ -35,9 +35,22 @@ body {
   border-radius: 9px;
   font-size: 18px;
 }
-.card {
-  max-width: 720px;
-  padding: 92px 0 78px;
+.welcome {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(340px, 415px);
+  gap: 7%;
+  align-items: center;
+  min-height: calc(100svh - 130px);
+  padding: 44px 0;
+}
+.delivery {
+  display: block;
+  width: 95%;
+  max-width: 470px;
+  margin: 24px 0 -12px;
+}
+h1 em {
+  color: #b4ed9c;
 }
 .eyebrow {
   color: #a9d9a5;
@@ -50,7 +63,7 @@ body {
   margin-right: 6px;
 }
 h1 {
-  font-size: clamp(48px, 9vw, 86px);
+  font-size: clamp(48px, 6.45vw, 84px);
   line-height: 1;
   letter-spacing: -0.055em;
   margin: 28px 0;
@@ -61,24 +74,142 @@ h1 {
   line-height: 1.7;
   max-width: 490px;
 }
-.notice {
-  margin-top: 40px;
-  display: inline-flex;
-  gap: 10px;
+.account {
+  background: #14241ffe;
+  border: 1px solid #375347;
+  padding: clamp(24px, 3.2vw, 38px);
+  border-radius: 22px;
+  box-shadow: 0 28px 65px #06100c55;
+  overflow-wrap: anywhere;
+}
+.account h2 {
+  font-size: 32px;
+  letter-spacing: -0.04em;
+  margin: 0;
+}
+.account p:not(.eyebrow),
+.switch {
+  color: #b3c7bb;
+  line-height: 1.5;
+  font-size: 15px;
+  margin: 8px 0 0;
+}
+.account form {
+  margin-top: 28px;
+}
+.account label {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  margin-top: 20px;
+}
+.account input {
+  display: block;
+  width: 100%;
+  margin-top: 9px;
+  padding: 14px;
+  border: 1px solid #40584d;
+  background: #0b1814;
+  color: inherit;
+  font:
+    400 16px Arial,
+    sans-serif;
+  border-radius: 9px;
+}
+.account input::placeholder {
+  color: #8a9f93;
+}
+.account :focus-visible {
+  outline: 2px solid #b4ed9c;
+  outline-offset: 3px;
+}
+.account button {
+  background: none;
+  color: #b4ed9c;
+  border: none;
+  cursor: pointer;
+  font: inherit;
+  font-weight: bold;
+  padding: 0;
+}
+.account button:hover {
+  text-decoration: underline;
+}
+.account button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+.password {
+  position: relative;
+}
+.password input {
+  padding-right: 72px;
+}
+.password button {
+  position: absolute;
+  inset: 0 0 0 auto;
+  font-size: 13px;
+  padding: 0 15px;
+}
+.account .primary {
+  display: flex;
   align-items: center;
-  background: #1a3028;
-  border: 1px solid #2e4f3e;
-  border-radius: 10px;
-  padding: 14px 18px;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  margin-top: 26px;
+  border-radius: 9px;
+  background: #b4ed9c;
+  color: #0b2115;
+  min-height: 50px;
+}
+.primary span {
+  font-size: 21px;
+}
+.account .primary:hover {
+  text-decoration: none;
+  background: #caf6b7;
+}
+.account p[role="alert"] {
+  color: #ffad9f;
   font-size: 14px;
 }
-.dot {
-  height: 8px;
-  width: 8px;
-  border-radius: 50%;
-  background: #a6e89e;
+.switch {
+  text-align: center;
+  margin-top: 24px;
+  font-size: 14px;
 }
-footer {
-  color: #7d9587;
-  font-size: 13px;
+.switch button {
+  padding: 5px;
+}
+@media (max-width: 780px) {
+  .shell {
+    max-width: 500px;
+    padding: 24px 18px;
+  }
+  .welcome {
+    display: block;
+    padding: 30px 0 16px;
+    min-height: 0;
+  }
+  .card {
+    position: relative;
+  }
+  .card p {
+    display: none;
+  }
+  h1 {
+    font-size: clamp(35px, 9vw, 48px);
+    margin: 8px 0 24px;
+  }
+  .delivery {
+    position: absolute;
+    width: 52%;
+    right: -3%;
+    bottom: 0;
+    margin: 0;
+  }
+  .account h2 {
+    font-size: 27px;
+  }
 }

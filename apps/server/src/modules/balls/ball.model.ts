@@ -1,0 +1,25 @@
+import { model, Schema } from "mongoose";
+
+const ballSchema = new Schema(
+  {
+    matchId: { type: String, ref: "Match", required: true },
+    seq: { type: Number, required: true, min: 1, validate: Number.isSafeInteger },
+    cycle: { type: Number, required: true, min: 1, validate: Number.isSafeInteger },
+    innings: { type: Number, required: true, enum: [1, 2] },
+    over: { type: Number, required: true, min: 0, validate: Number.isSafeInteger },
+    ball: { type: Number, required: true, min: 1, max: 6, validate: Number.isSafeInteger },
+    batsman: { type: String, required: true },
+    bowler: { type: String, required: true },
+    runs: { type: Number, required: true, min: 0, validate: Number.isSafeInteger },
+    extras: { type: Number, default: 0, min: 0, validate: Number.isSafeInteger },
+    extraType: { type: String, enum: ["wide", "no-ball", "bye", "leg-bye"] },
+    isWicket: { type: Boolean, default: false },
+    isLegal: { type: Boolean, required: true },
+    commentary: String,
+  },
+  { timestamps: true },
+);
+
+ballSchema.index({ matchId: 1, seq: 1 }, { unique: true });
+ballSchema.index({ matchId: 1, cycle: 1, innings: 1, over: 1 });
+export const Ball = model("Ball", ballSchema);

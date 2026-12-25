@@ -3,16 +3,18 @@ import assert from "node:assert/strict";
 import request from "supertest";
 import { healthResponseSchema } from "@krikbuzz/shared";
 import { createApp } from "./app";
+import { randomBytes } from "node:crypto";
+
+const app = createApp("http://localhost:3000", randomBytes(32).toString("hex"));
 
 test("health contract returns status ok", async () => {
-  const response = await request(createApp("http://localhost:3000")).get("/api/health");
+  const response = await request(app).get("/api/health");
   assert.equal(response.status, 200);
   assert.deepEqual(response.body, { status: "ok" });
   assert.equal(healthResponseSchema.safeParse(response.body).success, true);
 });
 
 test("malformed JSON and oversized bodies return client errors", async () => {
-  const app = createApp("http://localhost:3000");
   const malformed = await request(app)
     .post("/api/missing")
     .set("Content-Type", "application/json")
@@ -25,7 +27,7 @@ test("malformed JSON and oversized bodies return client errors", async () => {
 });
 
 test("unknown endpoints return JSON 404", async () => {
-  const response = await request(createApp("http://localhost:3000")).get("/api/missing");
+  const response = await request(app).get("/api/missing");
   assert.equal(response.status, 404);
   assert.deepEqual(response.body, { error: "Not found" });
 });
