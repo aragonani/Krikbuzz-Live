@@ -17,6 +17,12 @@ A live cricket match centre in development. The workspace contains a Next.js cli
 
 The API starts listening only after it connects to MongoDB. `PORT` changes its port. If changed, set `API_ORIGIN` for the web process to the corresponding origin, for example `http://localhost:4001`. `CLIENT_ORIGIN` controls API CORS. The web application forwards HTTP `/api` requests to the API using `API_ORIGIN`, which defaults to `http://localhost:4000`. A WebSocket proxy will be designed when realtime is implemented.
 
+## Watch the demo
+
+Open the home page without signing in. The API starts a simulated India vs Australia T20 under match ID `demo` and generates a delivery immediately and every 2.5 seconds. No seed or admin request is needed. The match keeps running without spectators while the API and MongoDB are available. Run one API instance. On restart it resumes from MongoDB.
+
+The scoreboard refreshes through RTK Query polling every 800 ms until the WebSocket phase. A final score stays visible for one tick. A new innings or match then begins. Player names are illustrative and all scores are simulated.
+
 ## Commands
 
 | Command                | Purpose                                                              |
@@ -43,13 +49,14 @@ Set two different passwords in `apps/server/.env` before running `npm run seed` 
 
 ## API
 
-| Route                            | Input and behavior                                                                                                                                                                         |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `POST /api/auth/signup`          | JSON with `name`, `email`, `password`. Returns 201 with `{ token, user }`, or 409 for a duplicate address.                                                                                 |
-| `POST /api/auth/login`           | JSON with `email`, `password`. Returns 200 with `{ token, user }`, or 401 for invalid credentials.                                                                                         |
-| `GET /api/auth/me`               | Requires `Authorization: Bearer <token>`. Returns `{ user }` with the current role.                                                                                                        |
-| `GET /api/matches`               | Public. Returns `{ matches }` including the India vs Australia demo.                                                                                                                       |
-| `POST /api/matches/:id/simulate` | Requires an admin Bearer token. Returns 202 after recording the request, 401 without authentication, 403 for a fan, or 404 for an unknown match. Ball generation is scheduled for Phase 3. |
+| Route                                 | Input and behavior                                                                                                                                            |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/auth/signup`               | JSON with `name`, `email`, `password`. Returns 201 with `{ token, user }`, or 409 for a duplicate address.                                                    |
+| `POST /api/auth/login`                | JSON with `email`, `password`. Returns 200 with `{ token, user }`, or 401 for invalid credentials.                                                            |
+| `GET /api/auth/me`                    | Requires `Authorization: Bearer <token>`. Returns `{ user }` with the current role.                                                                           |
+| `GET /api/matches`                    | Public. Returns `{ matches }` including the current score, innings card, cycle and latest sequence.                                                           |
+| `GET /api/matches/:id/balls?since=42` | Public. Returns `{ balls }` in ascending order after sequence 42. The default cursor is 0. Invalid cursors return 400 and unknown matches return 404.         |
+| `POST /api/matches/:id/simulate`      | Requires an admin Bearer token. Advances one delivery and returns 202 with `{ ball }`, 401 without authentication, 403 for a fan or 404 for an unknown match. |
 
 Signup accepts a display name of 1–60 characters and a password of at least 8 characters and at most 72 UTF-8 bytes. Invalid request bodies return 400. The web client keeps the access token in memory. Sign-out or page reload clears the local session. A previously issued token expires after one hour.
 
@@ -66,8 +73,9 @@ npm test
 
 - Implemented in Phases 1 and 1.5: workspaces, shared health contract, Next.js App Router, Redux Toolkit and RTK Query foundation, Express API, environment validation, MongoDB connection, health endpoint, structured logging, checks and CI configuration.
 - Phase 2 includes signup, login, role checks, account UI, MongoDB models, indexes and demo match initialization.
-- Upcoming work includes the simulator, WebSocket replay, prediction settlement, chat, AI, notifications and public deployment.
+- Phase 3 includes scoring, continuous simulation, stored delivery history, HTTP replay and a public scoreboard.
+- Upcoming work includes WebSocket fan-out and replay, prediction settlement, chat, AI, notifications and public deployment.
 
 ## AI usage log
 
-Codex assisted with project scaffolding, configuration, authentication, MongoDB models, documentation and tests through Phase 2. Ponytail guided a code complexity review. Application AI features are planned for a later phase.
+Codex assisted with scaffolding, configuration, authentication, MongoDB models, scoring, simulation, the live scoreboard, documentation and tests through Phase 3. Ponytail guided code complexity reviews. Application AI features are planned for a later phase.

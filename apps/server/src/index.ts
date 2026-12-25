@@ -3,17 +3,19 @@ import { connectDatabase, disconnectDatabase } from "./config/database";
 import { logger } from "./lib/logger";
 import { createApp } from "./app";
 import { readEnv } from "./config/env";
+import { startDemo } from "./modules/matches/simulator";
 
 async function main() {
   const env = readEnv(process.env);
   await connectDatabase(env.MONGODB_URI);
   logger.info("Connected to MongoDB");
-  const server = createApp(env.CLIENT_ORIGIN, env.JWT_SECRET).listen(env.PORT, () =>
-    logger.info({ port: env.PORT }, "API listening"),
-  );
+  const server = createApp(env.CLIENT_ORIGIN, env.JWT_SECRET).listen(env.PORT);
+  const stopDemo = startDemo();
+  server.once("listening", () => logger.info({ port: env.PORT }, "API listening"));
   const shutdown = () => {
+    const drained = stopDemo();
     server.close(() => {
-      void disconnectDatabase().finally(() => process.exit(0));
+      void drained.then(disconnectDatabase).finally(() => process.exit(0));
     });
   };
   process.once("SIGINT", shutdown);

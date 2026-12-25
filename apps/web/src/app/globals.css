@@ -43,15 +43,6 @@ body {
   min-height: calc(100svh - 130px);
   padding: 44px 0;
 }
-.delivery {
-  display: block;
-  width: 95%;
-  max-width: 470px;
-  margin: 24px 0 -12px;
-}
-h1 em {
-  color: #b4ed9c;
-}
 .eyebrow {
   color: #a9d9a5;
   font-size: 12px;
@@ -61,18 +52,6 @@ h1 em {
 .eyebrow span {
   color: #93e9a4;
   margin-right: 6px;
-}
-h1 {
-  font-size: clamp(48px, 6.45vw, 84px);
-  line-height: 1;
-  letter-spacing: -0.055em;
-  margin: 28px 0;
-}
-.card > p:not(.eyebrow) {
-  color: #b5c7bc;
-  font-size: 18px;
-  line-height: 1.7;
-  max-width: 490px;
 }
 .account {
   background: #14241ffe;
@@ -192,22 +171,8 @@ h1 {
     padding: 30px 0 16px;
     min-height: 0;
   }
-  .card {
-    position: relative;
-  }
-  .card p {
-    display: none;
-  }
-  h1 {
-    font-size: clamp(35px, 9vw, 48px);
-    margin: 8px 0 24px;
-  }
-  .delivery {
-    position: absolute;
-    width: 52%;
-    right: -3%;
-    bottom: 0;
-    margin: 0;
+  .account {
+    margin-top: 32px;
   }
   .account h2 {
     font-size: 27px;

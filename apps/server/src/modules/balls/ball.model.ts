@@ -1,7 +1,29 @@
 import { model, Schema } from "mongoose";
+import type { Score } from "@krikbuzz/shared";
+
+const scoreSchema = new Schema<Score>(
+  {
+    runs: Number,
+    wickets: Number,
+    legalBalls: Number,
+    overs: String,
+    runRate: Number,
+    battingTeam: String,
+    bowlingTeam: String,
+    target: Number,
+    runsNeeded: Number,
+    ballsLeft: Number,
+    requiredRunRate: Number,
+    inningsComplete: Boolean,
+    result: String,
+  },
+  { _id: false },
+);
 
 const ballSchema = new Schema(
   {
+    type: { type: String, enum: ["ball"], required: true },
+    score: { type: scoreSchema, required: true },
     matchId: { type: String, ref: "Match", required: true },
     seq: { type: Number, required: true, min: 1, validate: Number.isSafeInteger },
     cycle: { type: Number, required: true, min: 1, validate: Number.isSafeInteger },
