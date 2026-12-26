@@ -45,3 +45,17 @@ const ballSchema = new Schema(
 ballSchema.index({ matchId: 1, seq: 1 }, { unique: true });
 ballSchema.index({ matchId: 1, cycle: 1, innings: 1, over: 1 });
 export const Ball = model("Ball", ballSchema);
+
+export function parseSince(value: unknown) {
+  if (value === undefined) return 0;
+  if (typeof value !== "string" || !/^\d+$/.test(value) || !Number.isSafeInteger(Number(value)))
+    return null;
+  return Number(value);
+}
+
+export function ballHistory(matchId: string, since: number, through: number) {
+  return Ball.find({ matchId, seq: { $gt: since, $lte: through } })
+    .sort({ seq: 1 })
+    .select("-_id -__v -updatedAt")
+    .lean();
+}

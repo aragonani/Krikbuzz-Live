@@ -1,8 +1,11 @@
-import type { Delivery } from "@krikbuzz/shared";
+import { EventEmitter } from "node:events";
+import type { BallMessage, Delivery } from "@krikbuzz/shared";
 import { applyDelivery, scoreboard, type State } from "../../cricket/scoring";
 import { logger } from "../../lib/logger";
 import { Ball } from "../balls/ball.model";
 import { Match } from "./match.model";
+
+export const deliveries = new EventEmitter<{ ball: [BallMessage] }>();
 
 function randomDelivery(match: State): Delivery {
   const roll = Math.floor(Math.random() * 100);
@@ -26,13 +29,14 @@ async function advance(matchId: string) {
   // Recover a delivery persisted just before an interrupted checkpoint write.
   const saved = await Ball.findOne({ matchId, seq: previous.seq + 1 }).lean();
   const { state, event } = applyDelivery(previous, saved ?? randomDelivery(previous));
-  if (!saved) await Ball.create(event);
+  const { createdAt } = saved ?? (await Ball.create(event));
   const { seq, cycle, innings, legalBalls, runs, wickets, card, target } = state;
   const result = await Match.updateOne(
     { _id: matchId, seq: previous.seq },
     { $set: { seq, cycle, innings, legalBalls, runs, wickets, card, target: target ?? null } },
   );
   if (!result.matchedCount) throw new Error("Match advanced by another writer");
+  deliveries.emit("ball", { ...event, card, createdAt: createdAt.toISOString() });
   return event;
 }
 

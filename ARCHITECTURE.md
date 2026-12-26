@@ -12,6 +12,9 @@ flowchart LR
     Scoring --> Simulator
     Simulator -->|Delivery then checkpoint| Mongo[(MongoDB)]
     API -->|Snapshot and history| Mongo
+    Simulator -->|Committed delivery| Hub[WebSocket hub]
+    Hub -->|Read checkpoint and replay| Mongo
+    Browser <-->|WebSocket /ws via Next.js| Hub
 ```
 
 Backend features live under `apps/server/src/modules` and frontend features under `apps/web/src/features`. Shared contracts include role names, login and signup schemas, and prediction buckets. The API waits for MongoDB indexes and initializes the demo match before listening. The health endpoint reports process liveness.
@@ -45,8 +48,21 @@ The simulator chooses a weighted random outcome. The pure function `applyDeliver
 - The timer and admin requests share a single write queue. The writer inserts the ball first and advances the match checkpoint only if its previous sequence still matches. If interrupted between writes, the next tick replays that saved outcome into the checkpoint. This works on standalone MongoDB without a multi-document transaction.
 - HTTP replay uses the indexed range `since < seq <= Match.seq` in ascending order. An interrupted write stays hidden until the checkpoint catches up. A client can use the sequence from its last snapshot to retrieve missed deliveries.
 
+## WebSocket handoff
+
+RTK Query loads the demo snapshot once and opens a same-origin socket using its sequence. The Express process owns one hub. Both timer and admin deliveries publish after the checkpoint succeeds. The hub serializes each live ball once and sends it to that match's subscribers.
+
+1. Register the socket in the match room before reading the checkpoint. Buffer live frames for this fan during replay.
+2. Read the checkpoint and stream the indexed range `since < seq <= checkpoint` from MongoDB in order. The last replayed frame includes the checkpoint's innings card.
+3. Drain the buffered frames, skipping sequences already sent. Switch to direct delivery in the same synchronous turn. A gap closes the connection so the client can resume.
+4. The client ignores duplicates and reconnects on a gap, disconnect or 12 seconds without a new delivery. It uses its last consecutive sequence and backs off from 500 ms to 10 seconds with jitter. Intermediate replay frames advance the cursor. A complete card refreshes the scoreboard. Leaving the page releases the subscription.
+
+For example, a fan disconnected after 42 can rejoin when the checkpoint is 45. If 46 arrives during the query, the hub sends 43, 44 and 45 before draining 46. If 45 was also buffered, its sequence prevents duplicate delivery.
+
 ## Operating limits
 
-Run one simulator process. Multiple timers would accelerate the match. A scaled deployment needs a single writer and fan-out across hubs. At 100,000 open tabs an 800 ms polling interval would attempt roughly 125,000 requests per second. WebSocket delivery is the next phase. History grows by roughly 34,560 balls per day, so clients should keep their cursor. Full-history requests currently load the entire result into memory.
+Run one API process. Multiple timers would accelerate the match and the in-memory hub only reaches local sockets. For multiple instances, elect one simulator writer, publish committed deliveries through Redis and keep MongoDB for replay. At 100,000 fans, watch outbound bandwidth, event-loop delay, open socket limits and simultaneous replay reads after outages. The 50-client check does not establish that capacity.
 
-Prediction deadlines, settlement, chat, notifications, AI and WebSocket replay are pending. This build has not been deployed or load tested.
+The hub pings clients every 20 seconds and disconnects those that miss a pong. Slow subscribers reconnect if their output buffer exceeds 1 MiB or the replay queue exceeds 256 live frames. History grows by roughly 34,560 balls per day. WebSocket replay uses a cursor with batches of 100. HTTP full-history requests still load all matching deliveries into memory.
+
+Prediction deadlines, settlement, chat, notifications, AI and public deployment are pending.

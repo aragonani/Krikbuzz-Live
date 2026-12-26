@@ -1,14 +1,9 @@
 "use client";
 
 import type { LiveMatch } from "@krikbuzz/shared";
-import { baseApi } from "@/lib/api/baseApi";
+import { useEffect } from "react";
+import { useDemoQuery } from "./matchApi";
 import styles from "./LiveScore.module.css";
-
-const { useGetMatchesQuery } = baseApi.injectEndpoints({
-  endpoints: (build) => ({
-    getMatches: build.query<{ matches: LiveMatch[] }, void>({ query: () => "/matches" }),
-  }),
-});
 
 function matchSituation(match: LiveMatch) {
   if (match.result) return match.result;
@@ -19,16 +14,21 @@ function matchSituation(match: LiveMatch) {
 }
 
 export default function LiveScore() {
-  const { data, isLoading, isError } = useGetMatchesQuery(undefined, { pollingInterval: 800 });
-  const match = data?.matches.find((m) => m.id === "demo");
+  const { data, isLoading, error, isFetching, refetch } = useDemoQuery();
+  const match = data?.match;
+  useEffect(() => {
+    if (match || isFetching) return;
+    const retry = setTimeout(refetch, 2500);
+    return () => clearTimeout(retry);
+  }, [match, isFetching, refetch]);
   if (!match)
     return (
       <p role="status">
         {isLoading
           ? "Loading live score…"
-          : isError
-            ? "Score unavailable. Reconnecting…"
-            : "Waiting for the demo match…"}
+          : error && "status" in error && error.status === 404
+            ? "Waiting for the demo match…"
+            : "Score unavailable. Reconnecting…"}
       </p>
     );
   const { card, inningsComplete } = match;
@@ -36,7 +36,7 @@ export default function LiveScore() {
   return (
     <section aria-labelledby="match" className={styles.board}>
       <p className="eyebrow">
-        <span aria-hidden="true">●</span> {isError ? "RECONNECTING" : "LIVE DEMO"} · T
+        <span aria-hidden="true">●</span> {data.connected ? "LIVE DEMO" : "RECONNECTING"} · T
         {match.oversPerInnings} · {match.innings === 1 ? "1ST" : "2ND"} INNINGS
       </p>
       <h1 id="match">
