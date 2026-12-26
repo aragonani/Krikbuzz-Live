@@ -2,7 +2,7 @@ import { Router } from "express";
 import { requireUser } from "../../middleware/auth";
 import { Match } from "./match.model";
 import { scoreboard } from "../../cricket/scoring";
-import { Ball } from "../balls/ball.model";
+import { ballHistory, parseSince } from "../balls/ball.model";
 import { advanceMatch } from "./simulator";
 
 export function matchRouter(secret: string) {
@@ -13,8 +13,8 @@ export function matchRouter(secret: string) {
   });
 
   router.get("/:id/balls", async (req, res) => {
-    const { since = "0" } = req.query;
-    if (typeof since !== "string" || !/^\d+$/.test(since) || !Number.isSafeInteger(Number(since))) {
+    const since = parseSince(req.query.since);
+    if (since === null) {
       res.status(400).json({ error: "since must be a non-negative integer" });
       return;
     }
@@ -23,13 +23,7 @@ export function matchRouter(secret: string) {
       res.status(404).json({ error: "Match not found" });
       return;
     }
-    const balls = await Ball.find({
-      matchId: req.params.id,
-      seq: { $gt: Number(since), $lte: match.seq },
-    })
-      .sort({ seq: 1 })
-      .select("-_id -__v -updatedAt")
-      .lean();
+    const balls = await ballHistory(req.params.id, since, match.seq);
     res.json({ balls });
   });
 

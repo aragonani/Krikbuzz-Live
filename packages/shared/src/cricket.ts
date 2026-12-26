@@ -69,3 +69,6 @@ export type BallEvent = Delivery & {
   isLegal: boolean;
   score: Score;
 };
+
+// Live deliveries and the last replayed delivery also carry the current innings card.
+export type BallMessage = BallEvent & { createdAt: string; card?: InningsCard };

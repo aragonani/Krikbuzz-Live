@@ -15,26 +15,27 @@ A live cricket match centre in development. The workspace contains a Next.js cli
 4. Optionally create the two test accounts below with `npm run seed`.
 5. Run `npm run dev` from the root and open `http://localhost:3000`. The API runs on port 4000 and `GET http://localhost:3000/api/health` is forwarded to it.
 
-The API starts listening only after it connects to MongoDB. `PORT` changes its port. If changed, set `API_ORIGIN` for the web process to the corresponding origin, for example `http://localhost:4001`. `CLIENT_ORIGIN` controls API CORS. The web application forwards HTTP `/api` requests to the API using `API_ORIGIN`, which defaults to `http://localhost:4000`. A WebSocket proxy will be designed when realtime is implemented.
+The API starts listening only after it connects to MongoDB. `PORT` changes its port. If changed, set `API_ORIGIN` for the web process before development or build, for example `http://localhost:4001`. `CLIENT_ORIGIN` controls API CORS. Next.js forwards `/api` requests and `/ws` upgrades to `API_ORIGIN`, which defaults to `http://localhost:4000`. Production hosting must support long-lived WebSocket upgrades on that path.
 
 ## Watch the demo
 
 Open the home page without signing in. The API starts a simulated India vs Australia T20 under match ID `demo` and generates a delivery immediately and every 2.5 seconds. No seed or admin request is needed. The match keeps running without spectators while the API and MongoDB are available. Run one API instance. On restart it resumes from MongoDB.
 
-The scoreboard refreshes through RTK Query polling every 800 ms until the WebSocket phase. A final score stays visible for one tick. A new innings or match then begins. Player names are illustrative and all scores are simulated.
+RTK Query fetches an initial scoreboard, then applies WebSocket updates. The page keeps its last score while reconnecting and resumes from the last consecutive sequence it received. A final score stays visible for one tick. A new innings or match then begins. Player names are illustrative and all scores are simulated.
 
 ## Commands
 
-| Command                | Purpose                                                              |
-| ---------------------- | -------------------------------------------------------------------- |
-| `npm run dev`          | Run the frontend and API together                                    |
-| `npm run build`        | Build both applications                                              |
-| `npm run typecheck`    | Type-check both applications                                         |
-| `npm test`             | Run API tests, including database tests when TEST_MONGODB_URI is set |
-| `npm run seed`         | Create local fan and admin accounts                                  |
-| `npm run lint`         | Check code with ESLint                                               |
-| `npm run format:check` | Check formatting with Prettier                                       |
-| `npm run format`       | Format project files                                                 |
+| Command                | Purpose                                                                  |
+| ---------------------- | ------------------------------------------------------------------------ |
+| `npm run dev`          | Run the frontend and API together                                        |
+| `npm run build`        | Build both applications                                                  |
+| `npm run typecheck`    | Type-check both applications                                             |
+| `npm test`             | Run API tests, including database tests when TEST_MONGODB_URI is set     |
+| `npm run test:ws`      | Check 50 clients against an already running app at http://localhost:3000 |
+| `npm run seed`         | Create local fan and admin accounts                                      |
+| `npm run lint`         | Check code with ESLint                                                   |
+| `npm run format:check` | Check formatting with Prettier                                           |
+| `npm run format`       | Format project files                                                     |
 
 Run `npm run build -w @krikbuzz/shared` before starting either application individually with `npm run dev -w @krikbuzz/web` or `npm run dev -w @krikbuzz/server`. Run `npm run dev -w @krikbuzz/shared` in another terminal to rebuild shared code as it changes. When running the API individually, its working directory is `apps/server`, so its `.env` is loaded automatically. The health endpoint returns `{ "status": "ok" }`. It is a liveness response and does not report subsequent database disconnections.
 
@@ -60,6 +61,14 @@ Set two different passwords in `apps/server/.env` before running `npm run seed` 
 
 Signup accepts a display name of 1–60 characters and a password of at least 8 characters and at most 72 UTF-8 bytes. Invalid request bodies return 400. The web client keeps the access token in memory. Sign-out or page reload clears the local session. A previously issued token expires after one hour.
 
+## WebSocket contract and latency test
+
+Open `ws://localhost:3000/ws?matchId=demo&since=42` to receive deliveries after 42 in order, followed by live deliveries. The Express port also serves this path. Use `wss://` over HTTPS. Scores are public. No subscription message or token is required. Start with the latest `seq` from `GET /api/matches` to skip older history.
+
+Each JSON message includes `type: "ball"`, `matchId`, `seq`, `createdAt`, delivery details and the resulting `score`. Live frames and the last replay frame include the innings `card`. The default cursor is zero. Unknown matches, missing match IDs, duplicate parameters and invalid or future cursors close with code 1008.
+
+With the app running, use `npm run test:ws` or pass an HTTP(S) origin, for example `npm run test:ws -- http://localhost:4000`. The test opens 50 sockets, checks three consecutive live balls per client, disconnects one fan for two deliveries, then checks replay and the next live ball against a connected fan. It reports median, p95 and worst latency. Every measured receipt must take less than 1,000 ms from the server's ball creation timestamp. Synchronize client and server clocks for remote tests. Replayed messages are excluded from latency measurements.
+
 ## Database tests
 
 Set `TEST_MONGODB_URI` in your shell to include the MongoDB suite. The tests create and remove a uniquely named database on this server. Use a local test instance with those permissions. CI supplies MongoDB 8.
@@ -74,8 +83,9 @@ npm test
 - Implemented in Phases 1 and 1.5: workspaces, shared health contract, Next.js App Router, Redux Toolkit and RTK Query foundation, Express API, environment validation, MongoDB connection, health endpoint, structured logging, checks and CI configuration.
 - Phase 2 includes signup, login, role checks, account UI, MongoDB models, indexes and demo match initialization.
 - Phase 3 includes scoring, continuous simulation, stored delivery history, HTTP replay and a public scoreboard.
-- Upcoming work includes WebSocket fan-out and replay, prediction settlement, chat, AI, notifications and public deployment.
+- Phase 4 includes single-instance WebSocket fan-out, ordered reconnect replay, live RTK Query updates and the 50-client check. CI runs the check against an isolated API with MongoDB.
+- Upcoming work includes prediction settlement, chat, AI, notifications and public deployment.
 
 ## AI usage log
 
-Codex assisted with scaffolding, configuration, authentication, MongoDB models, scoring, simulation, the live scoreboard, documentation and tests through Phase 3. Ponytail guided code complexity reviews. Application AI features are planned for a later phase.
+Codex assisted with scaffolding, configuration, authentication, MongoDB models, scoring, simulation, the live scoreboard, WebSocket replay, documentation and tests through Phase 4. Ponytail guided code complexity reviews. Application AI features are planned for a later phase.
