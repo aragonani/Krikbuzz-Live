@@ -13,6 +13,7 @@ export type InningsCard = {
   batters: Batter[];
   bowlers: Bowler[];
   lastBowler: string | null;
+  lastOver?: number;
   striker: number;
   nonStriker: number;
   partnershipRuns: number;

@@ -1,5 +1,5 @@
 import type { Server } from "node:http";
-import type { BallMessage } from "@krikbuzz/shared";
+import type { BallMessage, Leaderboard } from "@krikbuzz/shared";
 import { WebSocket, WebSocketServer } from "ws";
 import { logger } from "../../lib/logger";
 import { ballHistory, parseSince } from "../balls/ball.model";
@@ -7,7 +7,7 @@ import { Match } from "./match.model";
 import { deliveries } from "./simulator";
 
 type Frame = { seq: number; json: string };
-type Fan = { socket: WebSocket; seq: number; pending: Frame[] | null };
+type Fan = { socket: WebSocket; seq: number; pending: Frame[] | null; latestBoard?: string };
 
 function send(fan: Fan, frame: Frame) {
   const { socket } = fan;
@@ -41,6 +41,10 @@ async function replay(matchId: string, fan: Fan) {
   // No await between draining and joining the live feed.
   for (const frame of fan.pending!) send(fan, frame);
   fan.pending = null;
+  if (fan.latestBoard && fan.socket.readyState === WebSocket.OPEN) {
+    fan.socket.send(fan.latestBoard);
+    delete fan.latestBoard;
+  }
 }
 
 export function attachMatchHub(server: Server) {
@@ -58,7 +62,15 @@ export function attachMatchHub(server: Server) {
       else fan.socket.terminate();
     }
   }
+  function broadcastBoard(board: Leaderboard) {
+    const json = JSON.stringify({ type: "leaderboard", ...board });
+    for (const fan of rooms.get(board.matchId) ?? []) {
+      if (fan.pending) fan.latestBoard = json;
+      else if (fan.socket.readyState === WebSocket.OPEN) fan.socket.send(json);
+    }
+  }
   deliveries.on("ball", broadcast);
+  deliveries.on("leaderboard", broadcastBoard);
   hub.on("connection", (socket, request) => {
     socket.on("error", () => socket.terminate());
     const params = new URL(request.url!, "http://localhost").searchParams;
@@ -101,6 +113,7 @@ export function attachMatchHub(server: Server) {
   return () => {
     clearInterval(heartbeat);
     deliveries.off("ball", broadcast);
+    deliveries.off("leaderboard", broadcastBoard);
     hub.close();
     for (const socket of hub.clients) socket.terminate();
   };
