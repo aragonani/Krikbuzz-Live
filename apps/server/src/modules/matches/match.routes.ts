@@ -4,9 +4,11 @@ import { Match } from "./match.model";
 import { scoreboard } from "../../cricket/scoring";
 import { ballHistory, parseSince } from "../balls/ball.model";
 import { advanceMatch } from "./simulator";
+import { predictionRouter } from "../predictions/prediction.routes";
 
 export function matchRouter(secret: string) {
   const router = Router();
+  router.use(predictionRouter(secret));
   router.get("/", async (_req, res) => {
     const matches = await Match.find().lean();
     res.json({ matches: matches.map(scoreboard) });

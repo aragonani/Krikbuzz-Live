@@ -63,35 +63,13 @@ body {
 .sectionIntro span:last-child {
   color: #b4ed9c;
 }
-.matchColumn {
+.matchColumn,
+.sidebar {
   min-width: 0;
 }
-.sidebar {
-  align-self: start;
-}
-.fanIntro {
-  padding: 22px 4px 24px;
-}
-.fanIntro span {
-  color: #a9d9a5;
-  letter-spacing: 0.16em;
-  font-size: 10px;
-  font-weight: 700;
-}
-.fanIntro h2 {
-  margin: 12px 0;
-  font-size: clamp(26px, 3vw, 40px);
-  line-height: 1.05;
-  letter-spacing: -0.05em;
-}
-.fanIntro p,
-.coming {
-  color: #b3c7bb;
-  font-size: 14px;
-  line-height: 1.6;
-}
-.coming {
-  padding: 0 4px;
+#account {
+  margin-top: 24px;
+  scroll-margin-top: 20px;
 }
 .brand {
   font-size: 14px;
@@ -242,15 +220,20 @@ body {
     padding: 24px 18px;
   }
   .welcome {
-    display: block;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
     padding: 12px 0 32px;
     min-height: 0;
   }
-  .account {
-    margin-top: 0;
+  .matchColumn,
+  .sidebar {
+    display: contents;
   }
-  .fanIntro {
-    padding-top: 36px;
+  .feedColumn {
+    order: 1;
+  }
+  #account {
+    order: 2;
   }
   .account h2 {
     font-size: 27px;

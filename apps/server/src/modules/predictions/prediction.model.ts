@@ -11,6 +11,8 @@ const predictionSchema = new Schema(
     bucket: { type: String, enum: predictionBuckets, required: true },
     // Missing points means unsettled. Zero is a scored prediction.
     points: { type: Number, enum: [0, 3, 10] },
+    actualRuns: { type: Number, min: 0 },
+    voided: Boolean,
   },
   { timestamps: true },
 );

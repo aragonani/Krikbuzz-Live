@@ -133,6 +133,7 @@ test(
       socket.on("message", (data) => {
         const received = Date.now();
         const ball = JSON.parse(data.toString()) as BallMessage;
+        if (ball.type !== "ball") return;
         frames.push({ ball, received });
       });
       socket.on("error", () => socket.terminate());

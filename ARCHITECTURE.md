@@ -13,6 +13,10 @@ flowchart LR
     Simulator -->|Delivery then checkpoint| Mongo[(MongoDB)]
     API -->|Snapshot and history| Mongo
     Simulator -->|Committed delivery| Hub[WebSocket hub]
+    API -->|Fan picks| Mongo
+    Simulator -->|Over or innings ends| Settlement
+    Settlement <-->|Read deliveries and score picks| Mongo
+    Settlement -->|Standings| Hub
     Hub -->|Read checkpoint and replay| Mongo
     Browser <-->|WebSocket /ws via Next.js| Hub
 ```
@@ -59,10 +63,20 @@ RTK Query loads the demo snapshot once and opens a same-origin socket using its 
 
 For example, a fan disconnected after 42 can rejoin when the checkpoint is 45. If 46 arrives during the query, the hub sends 43, 44 and 45 before draining 46. If 45 was also buffered, its sequence prevents duplicate delivery.
 
+## Predictions and rankings
+
+The shared `nextPrediction` rule selects a single open over. The innings card remembers the last delivery's over index because the legal ball count cannot distinguish an unopened over from one that started with a wide. The server checks the target inside the simulator's write queue and checks for a persisted first delivery before accepting the authenticated fan's pick. The unique MongoDB index resolves duplicate attempts. Optional cycle matching protects the UI from submitting a pick from an earlier loop.
+
+The sixth legal ball or an innings-ending delivery marks the match checkpoint with `pendingSettlement`. The simulator broadcasts the ball, sums bat runs and extras from the stored over, assigns absolute points to previously unscored picks and voids future picks in a completed innings. It publishes the updated standings and clears the marker. An interrupted settlement retries before the next delivery. A persistent settlement failure will pause that writer until recovery.
+
+The leaderboard groups scored predictions for the current cycle by user, orders by points, exact picks and finally user ID, and joins display names. A scored zero counts as played. A void pick has no award. During replay the hub keeps just the newest board and sends it after the buffered balls. RTK Query refreshes private picks after scoring and reloads both views on connection.
+
 ## Operating limits
 
 Run one API process. Multiple timers would accelerate the match and the in-memory hub only reaches local sockets. For multiple instances, elect one simulator writer, publish committed deliveries through Redis and keep MongoDB for replay. At 100,000 fans, watch outbound bandwidth, event-loop delay, open socket limits and simultaneous replay reads after outages. The 50-client check does not establish that capacity.
 
 The hub pings clients every 20 seconds and disconnects those that miss a pong. Slow subscribers reconnect if their output buffer exceeds 1 MiB or the replay queue exceeds 256 live frames. History grows by roughly 34,560 balls per day. WebSocket replay uses a cursor with batches of 100. HTTP full-history requests still load all matching deliveries into memory.
 
-Prediction deadlines, settlement, chat, notifications, AI and public deployment are pending.
+One in-process queue serializes submissions and deliveries. High submission volume could delay the next tick. At scale, partition writes by match, coordinate cutoffs across writers and cache a bounded leaderboard with separate personal ranks. The current implementation aggregates and sends the whole board to each subscriber.
+
+Chat, notifications, AI and public deployment are pending.

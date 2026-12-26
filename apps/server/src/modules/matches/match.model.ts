@@ -16,6 +16,7 @@ const cardSchema = new Schema<InningsCard>(
     ],
     bowlers: [{ _id: false, name: String, legalBalls: Number, wickets: Number, runs: Number }],
     lastBowler: String,
+    lastOver: Number,
     striker: Number,
     nonStriker: Number,
     extras: Number,
@@ -41,6 +42,7 @@ const matchSchema = new Schema(
     legalBalls: { type: Number, default: 0, min: 0, validate: Number.isSafeInteger },
     target: { type: Number, default: null, min: 1 },
     card: cardSchema,
+    pendingSettlement: Boolean,
   },
   { timestamps: true, versionKey: false },
 );

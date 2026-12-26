@@ -167,6 +167,7 @@ export function applyDelivery(previous: State, delivery: Delivery) {
   });
   state.seq++;
   card.lastBowler = bowler.name;
+  card.lastOver = over;
   state.runs += runs + extras;
   state.legalBalls += Number(isLegal);
   card.extras += extras;

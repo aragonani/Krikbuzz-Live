@@ -1,11 +1,13 @@
 import { EventEmitter } from "node:events";
-import type { BallMessage, Delivery } from "@krikbuzz/shared";
+import type { BallMessage, Delivery, Leaderboard } from "@krikbuzz/shared";
 import { applyDelivery, scoreboard, type State } from "../../cricket/scoring";
 import { logger } from "../../lib/logger";
 import { Ball } from "../balls/ball.model";
 import { Match } from "./match.model";
+import { drainWrites, queueWrite } from "./writeQueue";
+import { settleOver } from "../predictions/predictions";
 
-export const deliveries = new EventEmitter<{ ball: [BallMessage] }>();
+export const deliveries = new EventEmitter<{ ball: [BallMessage]; leaderboard: [Leaderboard] }>();
 
 function randomDelivery(match: State): Delivery {
   const roll = Math.floor(Math.random() * 100);
@@ -23,32 +25,57 @@ function randomDelivery(match: State): Delivery {
   return { ...dot, runs: 6 };
 }
 
+async function finishSettlement(event: Parameters<typeof settleOver>[0]) {
+  const board = await settleOver(event);
+  if (board) deliveries.emit("leaderboard", board);
+  await Match.updateOne(
+    { _id: event.matchId, seq: event.seq },
+    { $unset: { pendingSettlement: 1 } },
+  );
+}
+
 async function advance(matchId: string) {
   const previous = await Match.findById(matchId).lean();
   if (!previous) return null;
+  if (previous.pendingSettlement) {
+    await finishSettlement(await Ball.findOne({ matchId, seq: previous.seq }).lean().orFail());
+  }
   // Recover a delivery persisted just before an interrupted checkpoint write.
   const saved = await Ball.findOne({ matchId, seq: previous.seq + 1 }).lean();
   const { state, event } = applyDelivery(previous, saved ?? randomDelivery(previous));
   const { createdAt } = saved ?? (await Ball.create(event));
   const { seq, cycle, innings, legalBalls, runs, wickets, card, target } = state;
+  const pendingSettlement = (event.isLegal && event.ball === 6) || event.score.inningsComplete;
   const result = await Match.updateOne(
     { _id: matchId, seq: previous.seq },
-    { $set: { seq, cycle, innings, legalBalls, runs, wickets, card, target: target ?? null } },
+    {
+      $set: {
+        seq,
+        cycle,
+        innings,
+        legalBalls,
+        runs,
+        wickets,
+        card,
+        target: target ?? null,
+        pendingSettlement,
+      },
+    },
   );
   if (!result.matchedCount) throw new Error("Match advanced by another writer");
   deliveries.emit("ball", { ...event, card, createdAt: createdAt.toISOString() });
+  if (pendingSettlement) {
+    try {
+      await finishSettlement(event);
+    } catch {
+      logger.error("Prediction settlement failed. Retrying before the next delivery.");
+    }
+  }
   return event;
 }
 
-// ponytail: One API process owns the demo clock. Elect a single writer before scaling out.
-let pending = Promise.resolve();
 export function advanceMatch(matchId: string) {
-  const next = pending.then(() => advance(matchId));
-  pending = next.then(
-    () => {},
-    () => {},
-  );
-  return next;
+  return queueWrite(() => advance(matchId));
 }
 
 export function startDemo() {
@@ -68,6 +95,6 @@ export function startDemo() {
   const clock = setInterval(tick, 2500);
   return () => {
     clearInterval(clock);
-    return pending;
+    return drainWrites();
   };
 }

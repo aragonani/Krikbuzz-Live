@@ -1,4 +1,5 @@
-import type { BallMessage, LiveMatch } from "@krikbuzz/shared";
+import type { BallMessage, LiveMatch, Leaderboard } from "@krikbuzz/shared";
+import { predictionApi } from "@/features/predictions/predictionApi";
 import { baseApi } from "@/lib/api/baseApi";
 
 type Demo = { match: LiveMatch; connected: boolean };
@@ -15,7 +16,10 @@ export const { useDemoQuery } = baseApi.injectEndpoints({
         return { data: { match, connected: false } };
       },
       keepUnusedDataFor: 0,
-      async onCacheEntryAdded(_, { cacheDataLoaded, cacheEntryRemoved, updateCachedData }) {
+      async onCacheEntryAdded(
+        _,
+        { cacheDataLoaded, cacheEntryRemoved, updateCachedData, dispatch },
+      ) {
         const initial = await cacheDataLoaded.catch(() => null);
         if (!initial) return;
         let seq = initial.data.match.seq;
@@ -44,12 +48,23 @@ export const { useDemoQuery } = baseApi.injectEndpoints({
             delay = Math.min(10000, delay * 2);
           }
           current.onclose = reconnect;
-          current.onopen = () =>
+          current.onopen = () => {
+            dispatch(predictionApi.util.invalidateTags(["Picks", "Standings"]));
             updateCachedData((draft) => {
               draft.connected = true;
             });
+          };
           current.onmessage = ({ data }) => {
-            const ball: BallMessage = JSON.parse(data);
+            const ball: BallMessage | (Leaderboard & { type: "leaderboard" }) = JSON.parse(data);
+            if (ball.type === "leaderboard" && ball.matchId === "demo") {
+              dispatch(
+                predictionApi.util.upsertQueryEntries([
+                  { endpointName: "standings", arg: ball.cycle, value: ball },
+                ]),
+              );
+              dispatch(predictionApi.util.invalidateTags(["Picks"]));
+              return;
+            }
             if (ball.type !== "ball" || ball.matchId !== "demo" || ball.seq <= seq) return;
             if (ball.seq !== seq + 1) {
               reconnect();

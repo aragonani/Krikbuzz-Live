@@ -23,6 +23,12 @@ Open the home page without signing in. The API starts a simulated India vs Austr
 
 RTK Query fetches an initial scoreboard, then applies WebSocket updates. The page keeps its last score while reconnecting and resumes from the last consecutive sequence it received. A final score stays visible for one tick. A new innings or match then begins. Player names are illustrative and all scores are simulated.
 
+## Predictions
+
+Sign in as a fan, choose a run range in **Predict the runs**, and select **Lock in prediction**. The screen shows the team and over to predict. Each pick is final. The first delivery closes the over to new picks, even if it is a wide or no-ball. An exact range earns 10 points, a neighbouring range earns 3, and any other pick earns 0. For example, if the over costs 11 runs, picking `6-10` earns 3 points.
+
+The public leaderboard ranks fans by total points and then exact picks. Each new demo match starts a fresh board. The last scheduled over opens picks for the following innings or match. A shortened over counts all runs scored, including extras. A pick for an over that never begins is void.
+
 ## Commands
 
 | Command                | Purpose                                                                  |
@@ -50,14 +56,17 @@ Set two different passwords in `apps/server/.env` before running `npm run seed` 
 
 ## API
 
-| Route                                 | Input and behavior                                                                                                                                            |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /api/auth/signup`               | JSON with `name`, `email`, `password`. Returns 201 with `{ token, user }`, or 409 for a duplicate address.                                                    |
-| `POST /api/auth/login`                | JSON with `email`, `password`. Returns 200 with `{ token, user }`, or 401 for invalid credentials.                                                            |
-| `GET /api/auth/me`                    | Requires `Authorization: Bearer <token>`. Returns `{ user }` with the current role.                                                                           |
-| `GET /api/matches`                    | Public. Returns `{ matches }` including the current score, innings card, cycle and latest sequence.                                                           |
-| `GET /api/matches/:id/balls?since=42` | Public. Returns `{ balls }` in ascending order after sequence 42. The default cursor is 0. Invalid cursors return 400 and unknown matches return 404.         |
-| `POST /api/matches/:id/simulate`      | Requires an admin Bearer token. Advances one delivery and returns 202 with `{ ball }`, 401 without authentication, 403 for a fan or 404 for an unknown match. |
+| Route                                 | Input and behavior                                                                                                                                                                                           |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `POST /api/auth/signup`               | JSON with `name`, `email`, `password`. Returns 201 with `{ token, user }`, or 409 for a duplicate address.                                                                                                   |
+| `POST /api/auth/login`                | JSON with `email`, `password`. Returns 200 with `{ token, user }`, or 401 for invalid credentials.                                                                                                           |
+| `GET /api/auth/me`                    | Requires `Authorization: Bearer <token>`. Returns `{ user }` with the current role.                                                                                                                          |
+| `GET /api/matches`                    | Public. Returns `{ matches }` including the current score, innings card, cycle and latest sequence.                                                                                                          |
+| `POST /api/matches/:id/predictions`   | Fan token. Send `{"innings":1,"over":1,"bucket":"6-10"}` for the second over. Optional `cycle` rejects stale picks. Returns 201, 400 for invalid input or 409 for a closed, duplicate or out-of-window pick. |
+| `GET /api/matches/:id/predictions`    | Fan token. Returns the caller's `{ predictions }` for this match and any advance pick for the next cycle.                                                                                                    |
+| `GET /api/matches/:id/leaderboard`    | Public. Returns `{ matchId, cycle, seq, leaderboard }` with user ID, display name, points, exact picks (`correct`) and scored picks (`played`).                                                              |
+| `GET /api/matches/:id/balls?since=42` | Public. Returns `{ balls }` in ascending order after sequence 42. The default cursor is 0. Invalid cursors return 400 and unknown matches return 404.                                                        |
+| `POST /api/matches/:id/simulate`      | Requires an admin Bearer token. Advances one delivery and returns 202 with `{ ball }`, 401 without authentication, 403 for a fan or 404 for an unknown match.                                                |
 
 Signup accepts a display name of 1–60 characters and a password of at least 8 characters and at most 72 UTF-8 bytes. Invalid request bodies return 400. The web client keeps the access token in memory. Sign-out or page reload clears the local session. A previously issued token expires after one hour.
 
@@ -65,7 +74,9 @@ Signup accepts a display name of 1–60 characters and a password of at least 8 
 
 Open `ws://localhost:3000/ws?matchId=demo&since=42` to receive deliveries after 42 in order, followed by live deliveries. The Express port also serves this path. Use `wss://` over HTTPS. Scores are public. No subscription message or token is required. Start with the latest `seq` from `GET /api/matches` to skip older history.
 
-Each JSON message includes `type: "ball"`, `matchId`, `seq`, `createdAt`, delivery details and the resulting `score`. Live frames and the last replay frame include the innings `card`. The default cursor is zero. Unknown matches, missing match IDs, duplicate parameters and invalid or future cursors close with code 1008.
+Delivery messages include `type: "ball"`, `matchId`, `seq`, `createdAt`, delivery details and the resulting `score`. Live frames and the last replay frame include the innings `card`. The default cursor is zero. Unknown matches, missing match IDs, duplicate parameters and invalid or future cursors close with code 1008.
+
+The same socket sends `type: "leaderboard"` with the public standings after scoring picks. Its `seq` identifies the closing delivery. Only ball frames advance the replay cursor. Refresh standings and personal picks over HTTP when reconnecting.
 
 With the app running, use `npm run test:ws` or pass an HTTP(S) origin, for example `npm run test:ws -- http://localhost:4000`. The test opens 50 sockets, checks three consecutive live balls per client, disconnects one fan for two deliveries, then checks replay and the next live ball against a connected fan. It reports median, p95 and worst latency. Every measured receipt must take less than 1,000 ms from the server's ball creation timestamp. Synchronize client and server clocks for remote tests. Replayed messages are excluded from latency measurements.
 
@@ -85,8 +96,9 @@ npm test
 - Phase 3 includes scoring, continuous simulation, stored delivery history, HTTP replay and a public scoreboard.
 - Phase 4 includes single-instance WebSocket fan-out, ordered reconnect replay, live RTK Query updates and the 50-client check. CI runs the check against an isolated API with MongoDB.
 - Phase 5 adds a responsive match centre and recent delivery feed with loading, empty and error states. The feed retrieves the latest 20 deliveries from the existing HTTP replay endpoint as the live score advances.
-- Upcoming work includes prediction settlement, chat, AI, notifications and public deployment.
+- Phase 6 adds next-over picks, automatic scoring, personal results and a live leaderboard. The API uses innings 1 or 2, zero-based over indices and buckets `0-5`, `6-10` or `11+`. The screen numbers overs from 1.
+- Upcoming work includes chat, AI, notifications and public deployment.
 
 ## AI usage log
 
-Codex assisted with scaffolding, configuration, authentication, MongoDB models, scoring, simulation, the live scoreboard, WebSocket replay, documentation and tests through Phase 4. Ponytail guided code complexity reviews. Application AI features are planned for a later phase.
+Codex assisted with scaffolding, configuration, authentication, MongoDB models, scoring, simulation, the live scoreboard, WebSocket replay, mobile feed, predictions, leaderboard, documentation and tests through Phase 6. Ponytail guided code complexity reviews. Application AI features are planned for a later phase.

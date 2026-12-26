@@ -1,6 +1,7 @@
 import LiveScore from "@/features/matches/LiveScore";
 import AccountPanel from "@/features/auth/AccountPanel";
 import BallFeed from "@/features/matches/BallFeed";
+import Predictions from "@/features/predictions/Predictions";
 
 export default function Home() {
   return (
@@ -26,16 +27,15 @@ export default function Home() {
       <div className="welcome" id="match-centre">
         <div className="matchColumn">
           <LiveScore />
-          <BallFeed />
-        </div>
-        <aside id="account" className="sidebar">
-          <div className="fanIntro">
-            <span>THE STANDS</span>
-            <h2>Cricket is better together.</h2>
-            <p>Your place for every ball, big moment and match-day conversation.</p>
+          <div className="feedColumn">
+            <BallFeed />
           </div>
-          <AccountPanel />
-          <p className="coming">Predictions, fan chat and Ask the match are coming soon.</p>
+        </div>
+        <aside className="sidebar">
+          <Predictions />
+          <div id="account">
+            <AccountPanel />
+          </div>
         </aside>
       </div>
     </main>
