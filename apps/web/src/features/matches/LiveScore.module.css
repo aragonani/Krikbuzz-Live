@@ -26,6 +26,11 @@
   top: 4%;
   width: 38%;
   max-width: 200px;
+  opacity: 0.5;
+  pointer-events: none;
+}
+.score > :not(svg) {
+  position: relative;
 }
 .score strong,
 .recent strong,
