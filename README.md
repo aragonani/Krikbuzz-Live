@@ -84,6 +84,7 @@ npm test
 - Phase 2 includes signup, login, role checks, account UI, MongoDB models, indexes and demo match initialization.
 - Phase 3 includes scoring, continuous simulation, stored delivery history, HTTP replay and a public scoreboard.
 - Phase 4 includes single-instance WebSocket fan-out, ordered reconnect replay, live RTK Query updates and the 50-client check. CI runs the check against an isolated API with MongoDB.
+- Phase 5 adds a responsive match centre and recent delivery feed with loading, empty and error states. The feed retrieves the latest 20 deliveries from the existing HTTP replay endpoint as the live score advances.
 - Upcoming work includes prediction settlement, chat, AI, notifications and public deployment.
 
 ## AI usage log

@@ -42,7 +42,7 @@ export default function LiveScore() {
       <h1 id="match">
         {match.teamA} <span>vs</span> {match.teamB}
       </h1>
-      <div className={styles.score} role="status" aria-atomic="true">
+      <div className={styles.score}>
         <svg className={styles.delivery} viewBox="170 0 310 158" aria-hidden="true">
           <defs>
             <radialGradient id="leather" cx=".32" cy=".24" r=".78">
@@ -75,7 +75,7 @@ export default function LiveScore() {
           </g>
         </svg>
         <strong>{match.battingTeam}</strong>
-        <div>
+        <div aria-live="polite" aria-atomic="true">
           <b>
             {match.runs}/{match.wickets}
           </b>{" "}
