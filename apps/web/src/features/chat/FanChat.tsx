@@ -5,7 +5,8 @@ import { chatTextLimit } from "@krikbuzz/shared";
 import { useAppDispatch, useAppSelector } from "@/lib/hooks";
 import { useDemoQuery } from "@/features/matches/matchApi";
 import { chatApi, receiveChat } from "./chatApi";
-import styles from "./FanChat.module.css";
+import styles from "@/components/MatchPanel.module.css";
+import chat from "./FanChat.module.css";
 
 function Composer({ connected }: { connected: boolean }) {
   const dispatch = useAppDispatch();
@@ -100,7 +101,7 @@ export default function FanChat() {
       {!data && !isError && <p role="status">Loading chat…</p>}
       {data?.messages.length === 0 && <p>No messages yet. Start the conversation.</p>}
       <ol
-        className={styles.messages}
+        className={chat.messages}
         aria-label="Chat messages, newest first"
         aria-live="polite"
         aria-relevant="additions"

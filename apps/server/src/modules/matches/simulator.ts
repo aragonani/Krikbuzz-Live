@@ -1,5 +1,5 @@
 import { EventEmitter } from "node:events";
-import type { BallMessage, Delivery, Leaderboard } from "@krikbuzz/shared";
+import type { BallMessage, CommentaryMessage, Delivery, Leaderboard } from "@krikbuzz/shared";
 import { applyDelivery, scoreboard, type State } from "../../cricket/scoring";
 import { logger } from "../../lib/logger";
 import { Ball } from "../balls/ball.model";
@@ -7,7 +7,11 @@ import { Match } from "./match.model";
 import { drainWrites, queueWrite } from "./writeQueue";
 import { settleOver } from "../predictions/predictions";
 
-export const deliveries = new EventEmitter<{ ball: [BallMessage]; leaderboard: [Leaderboard] }>();
+export const deliveries = new EventEmitter<{
+  ball: [BallMessage];
+  leaderboard: [Leaderboard];
+  commentary: [CommentaryMessage];
+}>();
 
 function randomDelivery(match: State): Delivery {
   const roll = Math.floor(Math.random() * 100);

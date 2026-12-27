@@ -1,4 +1,5 @@
 import type { BallEvent, Batter, Delivery, InningsCard, LiveMatch, Score } from "@krikbuzz/shared";
+import { deliveryLine } from "./deliveryLine";
 
 // Fixed demo XIs. The last five players rotate through the overs.
 const teams: Record<string, string[]> = {
@@ -215,6 +216,8 @@ export function applyDelivery(previous: State, delivery: Delivery) {
     bowler: bowler.name,
     isLegal,
     score: score(state),
+    commentary: deliveryLine({ runs, extras, extraType, isWicket }),
+    commentarySource: "local",
   };
   return { state, event };
 }

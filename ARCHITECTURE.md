@@ -13,6 +13,12 @@ flowchart LR
     Simulator -->|Delivery then checkpoint| Mongo[(MongoDB)]
     API -->|Snapshot and history| Mongo
     Simulator -->|Committed delivery| Hub[WebSocket hub]
+    Simulator -->|Committed delivery| Commentary
+    Commentary <-->|Outcome and reactions| Groq
+    Commentary -->|Save line by match and sequence| Mongo
+    Commentary -->|Commentary update| Hub
+    API <-->|Question and intent| Groq
+    API -->|Scorecard or delivery aggregation| Mongo
     API -->|Fan picks| Mongo
     Simulator -->|Over or innings ends| Settlement
     Settlement <-->|Read deliveries and score picks| Mongo
@@ -41,7 +47,7 @@ Redux keeps the session in memory. Reloading the page requires signing in again.
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | User             | Normalized unique email, display name, hidden password hash and fan or admin role.                                                           |
 | Match            | String ID such as `demo`, teams, over limit and a checkpoint with cycle, sequence, innings, score counters, target and current innings card. |
-| Ball             | Unique `(matchId, seq)` across all cycles. Stores runs off the bat, extras, legality, batter, bowler and the score after the delivery.       |
+| Ball             | Unique `(matchId, seq)` across all cycles. Stores delivery facts, resulting score, commentary and source.                                    |
 | Prediction       | Unique `(matchId, cycle, innings, over, userId)`. Unsettled predictions have no points. Valid awards are 0, 3 and 10.                        |
 | Chat             | User reference and message text. History is indexed by match, creation time and ID.                                                          |
 | InningsSummary   | One summary with three highlights per match, cycle and innings.                                                                              |
@@ -83,6 +89,14 @@ The local filter checks obvious abuse. With a key configured, Groq reviews the r
 
 The socket carries chat alongside balls and standings. Chat has an independent MongoDB ID. RTK Query merges the POST receipt, live events and history by ID, ordered by descending creation time then ID. The client refreshes the latest 50 messages on reconnect. A longer outage can leave older messages outside this window. The server retains the underlying match history across demo cycles.
 
+## Commentary and grounded answers
+
+The scoring engine formats a factual line from the final delivery, including any runs capped by a successful chase. It is stored with the ball. A listener on the committed ball event runs independently of the simulator queue. It requests up to four short reactions for each distinct outcome from Groq. The input contains runs, extras, extra type and wicket flag. The worker accepts only short single lines using a vocabulary specific to that outcome. It shares pending and completed requests in memory and picks a variation by sequence. Two concurrent requests, a four-second timeout and a cooldown after failures limit pressure on the provider. Restarts clear the cache.
+
+After MongoDB saves an enriched line, the hub sends a commentary update to that room. RTK Query patches the corresponding row by sequence without changing the live cursor. History refreshes recover missed updates. The score and replay are independent of the provider, even if it never replies. Older balls without a line still use the original UI description.
+
+Ask reads the match checkpoint once. Common phrases map directly to supported topics. Other eligible questions go to Groq as untrusted text. Only a validated intent can select a predefined calculation. The API never uses model text as an answer or a MongoDB query. It uses the checkpoint for current totals, the exact sequence for last ball and a cycle-scoped aggregation through that sequence for top scorer. Summing batter runs excludes extras and sorting includes tied leaders. An unsupported topic or invalid classification gets a refusal. The classifier can still misunderstand wording, so answers name their scope and the UI offers known questions.
+
 ## Operating limits
 
 Run one API process. Multiple timers would accelerate the match and the in-memory hub only reaches local sockets. For multiple instances, elect one simulator writer, publish committed deliveries through Redis and keep MongoDB for replay. At 100,000 fans, watch outbound bandwidth, event-loop delay, open socket limits and simultaneous replay reads after outages. The 50-client check does not establish that capacity.
@@ -91,4 +105,4 @@ The hub pings clients every 20 seconds and disconnects those that miss a pong. S
 
 One in-process queue serializes submissions and deliveries. High submission volume could delay the next tick. At scale, partition writes by match, coordinate cutoffs across writers and cache a bounded leaderboard with separate personal ranks. The current implementation aggregates and sends the whole board to each subscriber.
 
-The chat hub also needs cross-instance pub/sub when scaled out. Notifications, AI commentary, match Q&A and public deployment are pending.
+Chat and commentary also need cross-instance pub/sub when scaled out. The public question endpoint shares provider quota with chat and commentary. Add deployment-level request limits before exposing it to heavy traffic. Notifications and public deployment are pending.

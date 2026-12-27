@@ -69,6 +69,15 @@ export type BallEvent = Delivery & {
   bowler: string;
   isLegal: boolean;
   score: Score;
+  commentary?: string;
+  commentarySource?: "local" | "groq";
+};
+
+export type CommentaryMessage = {
+  type: "commentary";
+  matchId: string;
+  seq: number;
+  commentary: string;
 };
 
 // Live deliveries and the last replayed delivery also carry the current innings card.

@@ -1,0 +1,27 @@
+.suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+.suggestions button {
+  background: #102019;
+  border: 1px solid #486d55;
+  color: #b4ed9c;
+  font-size: 13px;
+  padding: 0 10px;
+  border-radius: 24px;
+}
+.suggestions button:enabled:hover {
+  background: #254533;
+}
+.answer {
+  margin-top: 16px;
+  padding-left: 12px;
+  border-left: 3px solid #b4ed9c;
+  line-height: 1.5;
+}
+.answer strong {
+  display: block;
+  margin-top: 6px;
+}

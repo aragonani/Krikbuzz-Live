@@ -39,6 +39,14 @@ To enable AI moderation, add `GROQ_API_KEY` to the server's ignored `apps/server
 
 Each fan can submit five valid chat requests in a rolling ten-second window across rooms. Moderated attempts count, including rejections and provider outages. A sixth request returns 429 with a `Retry-After` header and `retryAfter` in seconds. The form keeps the draft while the fan waits.
 
+## Commentary and Ask the match
+
+In **Ball by ball**, each new delivery has an immediate factual line. With the same server-side `GROQ_API_KEY` set, the API adds a short reaction in the background. An **AI** label identifies enriched lines. Only the delivery outcome goes to Groq, and identical outcomes reuse generated alternatives. Slow, invalid or rate-limited requests leave the factual line available. No key is required to follow the match.
+
+Use **Ask the match** without signing in. Try “Who is the top scorer?”, “What happened on the last ball?” or “How many runs are needed to win?” Each answer is a snapshot. Top scorer covers the current match across both innings unless you specify “this innings”. Score, run rate, wickets, extras and boundaries refer to the current innings. The chase and result depend on the state of play.
+
+Common questions work locally. With a key, the server sends unfamiliar wording to Groq for classification. Only server code supplies names and figures from MongoDB. Predictions about the future, past matches, individual player lookups and unrelated questions are outside the supported topics. If the provider is unavailable, try a suggested question.
+
 ## Commands
 
 | Command                | Purpose                                                                  |
@@ -72,6 +80,7 @@ Set two different passwords in `apps/server/.env` before running `npm run seed` 
 | `POST /api/auth/login`                | JSON with `email`, `password`. Returns 200 with `{ token, user }`, or 401 for invalid credentials.                                                                                                           |
 | `GET /api/auth/me`                    | Requires `Authorization: Bearer <token>`. Returns `{ user }` with the current role.                                                                                                                          |
 | `GET /api/matches`                    | Public. Returns `{ matches }` including the current score, innings card, cycle and latest sequence.                                                                                                          |
+| `POST /api/matches/:id/ask`           | Public. Send `{"question":"Who is the top scorer?"}` (1–300 characters). Returns 200 with `{ "answer": "..." }` including refusals, 400 for malformed input or 404 for an unknown match.                     |
 | `POST /api/matches/:id/predictions`   | Fan token. Send `{"innings":1,"over":1,"bucket":"6-10"}` for the second over. Optional `cycle` rejects stale picks. Returns 201, 400 for invalid input or 409 for a closed, duplicate or out-of-window pick. |
 | `GET /api/matches/:id/predictions`    | Fan token. Returns the caller's `{ predictions }` for this match and any advance pick for the next cycle.                                                                                                    |
 | `GET /api/matches/:id/leaderboard`    | Public. Returns `{ matchId, cycle, seq, leaderboard }` with user ID, display name, points, exact picks (`correct`) and scored picks (`played`).                                                              |
@@ -89,6 +98,8 @@ Open `ws://localhost:3000/ws?matchId=demo&since=42` to receive deliveries after 
 Delivery messages include `type: "ball"`, `matchId`, `seq`, `createdAt`, delivery details and the resulting `score`. Live frames and the last replay frame include the innings `card`. The default cursor is zero. Unknown matches, missing match IDs, duplicate parameters and invalid or future cursors close with code 1008.
 
 The same socket sends `type: "leaderboard"` with the public standings after scoring picks. Its `seq` identifies the closing delivery. Only ball frames advance the replay cursor. Refresh standings and personal picks over HTTP when reconnecting.
+
+New ball frames include `commentary` and `commentarySource` (`local` or `groq`). A later `{ type: "commentary", matchId, seq, commentary }` updates the matching delivery in place. Keep the ball cursor unchanged. HTTP history and replay include the latest saved text.
 
 Approved messages arrive as `type: "chat"` with `id`, `matchId`, `userId`, `name`, `text` and `createdAt`. Refresh chat history over HTTP on reconnect. Merge by message ID to avoid duplicates from the POST response and live echo.
 
@@ -112,8 +123,9 @@ npm test
 - Phase 5 adds a responsive match centre and recent delivery feed with loading, empty and error states. The feed retrieves the latest 20 deliveries from the existing HTTP replay endpoint as the live score advances.
 - Phase 6 adds next-over picks, automatic scoring, personal results and a live leaderboard. The API uses innings 1 or 2, zero-based over indices and buckets `0-5`, `6-10` or `11+`. The screen numbers overs from 1.
 - Phase 7 adds live fan chat, stored history, per-account rate limiting, a basic local filter and optional Groq moderation.
-- Upcoming work includes AI commentary, Ask the match, notifications and public deployment.
+- Phase 8 adds asynchronous commentary, stored updates, public match questions and a mobile question form.
+- Upcoming work includes notifications and public deployment.
 
 ## AI usage log
 
-Codex assisted with scaffolding, configuration, authentication, MongoDB models, scoring, simulation, the live scoreboard, WebSocket replay, mobile feed, predictions, leaderboard, chat, documentation and tests through Phase 7. Ponytail guided code complexity reviews. Phase 7 uses Groq with GPT-OSS 20B when configured. Automated tests cover the provider contract using mocked replies. Live model quality remains unverified.
+Codex assisted with setup, authentication, MongoDB models, scoring, simulation, WebSocket replay, mobile UI, predictions, chat, commentary, Q&A, documentation and tests through Phase 8. Ponytail guided complexity reviews. Groq GPT-OSS 20B handles optional moderation, commentary reactions and question classification. Tests mock responses, malformed output, delays and provider failure. Live Phase 8 smoke checks exercised commentary and classification and also encountered HTTP 429 rate limits.
