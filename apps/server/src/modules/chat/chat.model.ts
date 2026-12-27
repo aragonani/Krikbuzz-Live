@@ -1,10 +1,12 @@
 import { model, Schema } from "mongoose";
+import { chatTextLimit } from "@krikbuzz/shared";
 
 const chatSchema = new Schema(
   {
     matchId: { type: String, ref: "Match", required: true },
     userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
-    text: { type: String, trim: true, required: true, maxlength: 500 },
+    name: { type: String, required: true, maxlength: 60 },
+    text: { type: String, trim: true, required: true, maxlength: chatTextLimit },
   },
   { timestamps: true },
 );

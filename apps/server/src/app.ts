@@ -4,8 +4,9 @@ import { healthRouter } from "./modules/health/health.routes";
 import { handleError } from "./middleware/error";
 import { authRouter } from "./modules/auth/auth.routes";
 import { matchRouter } from "./modules/matches/match.routes";
+import { chatRouter } from "./modules/chat/chat.routes";
 
-export function createApp(clientOrigin: string, secret: string) {
+export function createApp(clientOrigin: string, secret: string, groqKey?: string) {
   const app = express();
   app.disable("x-powered-by");
   app.use(cors({ origin: clientOrigin }));
@@ -13,6 +14,7 @@ export function createApp(clientOrigin: string, secret: string) {
   app.use("/api/health", healthRouter);
   app.use("/api/auth", authRouter(secret));
   app.use("/api/matches", matchRouter(secret));
+  app.use("/api/matches", chatRouter(secret, groqKey));
   app.use((_req, res) => res.status(404).json({ error: "Not found" }));
   app.use(handleError);
   return app;

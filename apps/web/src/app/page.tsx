@@ -2,6 +2,7 @@ import LiveScore from "@/features/matches/LiveScore";
 import AccountPanel from "@/features/auth/AccountPanel";
 import BallFeed from "@/features/matches/BallFeed";
 import Predictions from "@/features/predictions/Predictions";
+import FanChat from "@/features/chat/FanChat";
 
 export default function Home() {
   return (
@@ -33,6 +34,7 @@ export default function Home() {
         </div>
         <aside className="sidebar">
           <Predictions />
+          <FanChat />
           <div id="account">
             <AccountPanel />
           </div>

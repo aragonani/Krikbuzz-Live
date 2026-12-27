@@ -1,8 +1,11 @@
-import type { BallMessage, LiveMatch, Leaderboard } from "@krikbuzz/shared";
+import type { BallMessage, ChatMessage, LiveMatch, Leaderboard } from "@krikbuzz/shared";
+import { chatApi, receiveChat } from "@/features/chat/chatApi";
 import { predictionApi } from "@/features/predictions/predictionApi";
 import { baseApi } from "@/lib/api/baseApi";
 
 type Demo = { match: LiveMatch; connected: boolean };
+type MatchFrame =
+  BallMessage | (Leaderboard & { type: "leaderboard" }) | (ChatMessage & { type: "chat" });
 
 export const { useDemoQuery } = baseApi.injectEndpoints({
   endpoints: (build) => ({
@@ -50,22 +53,29 @@ export const { useDemoQuery } = baseApi.injectEndpoints({
           current.onclose = reconnect;
           current.onopen = () => {
             dispatch(predictionApi.util.invalidateTags(["Picks", "Standings"]));
+            dispatch(chatApi.util.invalidateTags(["Chat"]));
             updateCachedData((draft) => {
               draft.connected = true;
             });
           };
           current.onmessage = ({ data }) => {
-            const ball: BallMessage | (Leaderboard & { type: "leaderboard" }) = JSON.parse(data);
-            if (ball.type === "leaderboard" && ball.matchId === "demo") {
+            const frame: MatchFrame = JSON.parse(data);
+            if (frame.matchId !== "demo") return;
+            if (frame.type === "chat") {
+              dispatch(receiveChat(frame));
+              return;
+            }
+            if (frame.type === "leaderboard") {
               dispatch(
                 predictionApi.util.upsertQueryEntries([
-                  { endpointName: "standings", arg: ball.cycle, value: ball },
+                  { endpointName: "standings", arg: frame.cycle, value: frame },
                 ]),
               );
               dispatch(predictionApi.util.invalidateTags(["Picks"]));
               return;
             }
-            if (ball.type !== "ball" || ball.matchId !== "demo" || ball.seq <= seq) return;
+            const ball = frame;
+            if (ball.type !== "ball" || ball.seq <= seq) return;
             if (ball.seq !== seq + 1) {
               reconnect();
               return;

@@ -1,0 +1,99 @@
+.panel {
+  margin-top: 20px;
+  padding: clamp(18px, 3vw, 26px);
+  background: #14241f;
+  border: 1px solid #375347;
+  border-radius: 20px;
+  overflow-wrap: anywhere;
+}
+.heading,
+.compose {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.heading h2 {
+  margin: 0;
+  letter-spacing: -0.035em;
+}
+.heading span {
+  font-weight: 700;
+  color: #b4ed9c;
+  font-size: 13px;
+}
+.panel p {
+  color: #b3c7bb;
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 8px 0 0;
+}
+.panel p[role="alert"] {
+  color: #ffad9f;
+}
+.panel a {
+  display: inline-flex;
+  align-items: center;
+  color: #b4ed9c;
+  min-height: 44px;
+  font-weight: 700;
+}
+.compose {
+  margin: 16px 0 0;
+}
+.compose input {
+  flex: 1;
+  min-width: 0;
+  background: #0b1814;
+  color: inherit;
+  border: 1px solid #537862;
+  font: inherit;
+  padding: 12px;
+  border-radius: 9px;
+}
+.panel button {
+  min-height: 44px;
+  background: #b4ed9c;
+  color: #0b2115;
+  border: 0;
+  border-radius: 9px;
+  padding: 0 14px;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.panel button:enabled:hover {
+  background: #caf6b7;
+}
+.panel button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.messages {
+  max-height: 320px;
+  overflow-y: auto;
+  list-style: none;
+  padding: 0 6px 0 0;
+  margin: 12px 0 0;
+  font-size: 14px;
+}
+.messages:empty {
+  display: none;
+}
+.messages li {
+  border-top: 1px solid #375347;
+  padding: 12px 0;
+}
+.messages time {
+  flex-shrink: 0;
+  color: #a7cbb0;
+  font-size: 12px;
+}
+.messages strong {
+  color: #b4ed9c;
+}
+.messages p {
+  margin-top: 4px;
+  color: #f4f8f3;
+  white-space: pre-wrap;
+}
