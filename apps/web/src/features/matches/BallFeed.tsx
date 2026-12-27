@@ -3,6 +3,7 @@
 import type { BallEvent } from "@krikbuzz/shared";
 import { useDemoQuery } from "./matchApi";
 import { ballApi } from "./ballApi";
+import { Skeleton, skeletonStyles } from "@/components/Skeleton";
 import styles from "./BallFeed.module.css";
 
 function describe(ball: BallEvent) {
@@ -44,11 +45,34 @@ export default function BallFeed() {
             Try again
           </button>
         </div>
+      ) : !balls.length && (isFetching || seq === undefined) ? (
+        <div aria-busy="true">
+          <span className={skeletonStyles.srOnly} role="status">
+            Loading deliveries…
+          </span>
+          <ol className={styles.list} aria-hidden="true">
+            {Array.from({ length: 5 }, (_, i) => (
+              <li key={i} className={styles.row}>
+                <div className={skeletonStyles.stack} style={{ gap: 6 }}>
+                  <Skeleton width={32} height={14} />
+                  <Skeleton width={28} height={9} />
+                </div>
+                <Skeleton width={36} height={36} shape="circle" />
+                <div className={skeletonStyles.stack} style={{ gap: 7 }}>
+                  <Skeleton width={i % 2 === 0 ? "82%" : "68%"} height={14} />
+                  <Skeleton width="52%" height={12} />
+                </div>
+                <div className={skeletonStyles.stack} style={{ gap: 6, justifyItems: "end" }}>
+                  <Skeleton width={38} height={14} />
+                  <Skeleton width={30} height={9} />
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
       ) : !balls.length ? (
         <p className={styles.empty} role="status">
-          {isFetching || seq === undefined
-            ? "Loading deliveries…"
-            : "The first delivery is on its way."}
+          The first delivery is on its way.
         </p>
       ) : (
         <ol className={styles.list} aria-label="Recent deliveries, newest first">

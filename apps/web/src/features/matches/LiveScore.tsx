@@ -3,6 +3,7 @@
 import type { LiveMatch } from "@krikbuzz/shared";
 import { useEffect } from "react";
 import { useDemoQuery } from "./matchApi";
+import { Skeleton, skeletonStyles } from "@/components/Skeleton";
 import styles from "./LiveScore.module.css";
 
 function matchSituation(match: LiveMatch) {
@@ -29,16 +30,61 @@ export default function LiveScore() {
     const retry = setTimeout(refetch, 2500);
     return () => clearTimeout(retry);
   }, [match, isFetching, refetch]);
-  if (!match)
+  if (!match) {
+    const statusText = isLoading
+      ? "Loading live score…"
+      : error && "status" in error && error.status === 404
+        ? "Waiting for the demo match…"
+        : "Waking up live match server…";
     return (
-      <p role="status">
-        {isLoading
-          ? "Loading live score…"
-          : error && "status" in error && error.status === 404
-            ? "Waiting for the demo match…"
-            : "Score unavailable. Reconnecting…"}
-      </p>
+      <section aria-label="Loading live match" aria-busy="true" className={styles.board}>
+        <div className="eyebrow">
+          <Skeleton width={210} height={12} shape="pill" />
+        </div>
+        <div style={{ margin: "14px 0 24px" }}>
+          <Skeleton width="72%" height={42} />
+        </div>
+        <div className={styles.score}>
+          <div className={skeletonStyles.stack}>
+            <Skeleton width={130} height={16} />
+            <div className={skeletonStyles.inlineRow} style={{ marginTop: 4 }}>
+              <Skeleton width={150} height={58} />
+              <Skeleton width={82} height={18} />
+            </div>
+            <Skeleton width={200} height={14} />
+            <Skeleton width={240} height={16} />
+          </div>
+        </div>
+        <div className={styles.recent}>
+          <Skeleton width={56} height={14} />
+          {Array.from({ length: 6 }, (_, i) => (
+            <Skeleton key={i} width={32} height={32} shape="circle" />
+          ))}
+        </div>
+        <div className={skeletonStyles.stack} style={{ padding: "8px 0 12px" }}>
+          <div className={skeletonStyles.rowBetween} style={{ paddingBottom: 8, borderBottom: "1px solid #30443c" }}>
+            <Skeleton width="38%" height={13} />
+            <Skeleton width="42%" height={13} />
+          </div>
+          <div className={skeletonStyles.rowBetween} style={{ padding: "6px 0", borderBottom: "1px solid #30443c" }}>
+            <Skeleton width="44%" height={14} />
+            <Skeleton width="42%" height={14} />
+          </div>
+          <div className={skeletonStyles.rowBetween} style={{ padding: "6px 0", borderBottom: "1px solid #30443c" }}>
+            <Skeleton width="36%" height={14} />
+            <Skeleton width="42%" height={14} />
+          </div>
+        </div>
+        <div className={styles.bowling}>
+          <Skeleton width={180} height={14} />
+          <Skeleton width={88} height={14} style={{ marginLeft: "auto" }} />
+        </div>
+        <p role="status" className={skeletonStyles.statusNote}>
+          {statusText}
+        </p>
+      </section>
     );
+  }
   const { card, inningsComplete } = match;
   const bowler = card.bowlers.find((b) => b.name === card.lastBowler);
   return (

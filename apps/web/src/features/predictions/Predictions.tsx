@@ -10,6 +10,7 @@ import {
 import { useAppSelector } from "@/lib/hooks";
 import { useDemoQuery } from "@/features/matches/matchApi";
 import { predictionApi } from "./predictionApi";
+import { Skeleton, skeletonStyles } from "@/components/Skeleton";
 import styles from "./Predictions.module.css";
 
 function PickForm({ target }: { target: PickTarget }) {
@@ -62,7 +63,19 @@ function Leaderboard({ cycle, userId }: { cycle: number; userId?: string }) {
           Couldn’t load standings. <button onClick={() => refetch()}>Retry</button>
         </p>
       ) : !rows ? (
-        <p role="status">Loading standings…</p>
+        <div aria-busy="true">
+          <span className={skeletonStyles.srOnly} role="status">
+            Loading standings…
+          </span>
+          <div className={skeletonStyles.stack} style={{ gap: 10, marginTop: 8 }}>
+            {Array.from({ length: 3 }, (_, i) => (
+              <div key={i} className={skeletonStyles.rowBetween}>
+                <Skeleton width="52%" height={13} />
+                <Skeleton width="26%" height={13} />
+              </div>
+            ))}
+          </div>
+        </div>
       ) : !rows.length ? (
         <p>Scores appear after the first predicted over ends.</p>
       ) : (
@@ -111,7 +124,31 @@ export default function Predictions() {
   const picks = predictionApi.usePicksQuery(data?.match.cycle ?? 0, {
     skip: !data || user?.role !== "fan",
   });
-  if (!data) return null;
+  if (!data)
+    return (
+      <div className={styles.panel} aria-label="Loading predictions" aria-busy="true">
+        <span className={skeletonStyles.srOnly} role="status">
+          Loading predictions…
+        </span>
+        <div className={skeletonStyles.stack} style={{ gap: 12 }}>
+          <Skeleton width={150} height={11} shape="pill" />
+          <Skeleton width="66%" height={24} />
+          <Skeleton width="90%" height={13} />
+          <Skeleton width="100%" height={42} />
+        </div>
+        <div className={styles.board}>
+          <Skeleton width={110} height={18} style={{ marginBottom: 12 }} />
+          <div className={skeletonStyles.stack} style={{ gap: 10 }}>
+            {Array.from({ length: 3 }, (_, i) => (
+              <div key={i} className={skeletonStyles.rowBetween}>
+                <Skeleton width="50%" height={13} />
+                <Skeleton width="24%" height={13} />
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
   const { match, connected } = data;
   const target = nextPrediction(match);
   const history = picks.currentData?.predictions ?? [];
@@ -145,7 +182,15 @@ export default function Predictions() {
             Couldn’t load picks. <button onClick={() => picks.refetch()}>Retry</button>
           </p>
         ) : !picks.currentData ? (
-          <p role="status">Loading your picks…</p>
+          <div aria-busy="true">
+            <span className={skeletonStyles.srOnly} role="status">
+              Loading your picks…
+            </span>
+            <div className={skeletonStyles.stack} style={{ gap: 10, marginTop: 8 }}>
+              <Skeleton width="100%" height={36} />
+              <Skeleton width="68%" height={13} />
+            </div>
+          </div>
         ) : saved ? (
           <p role="status">Locked in · {saved.bucket} runs</p>
         ) : (

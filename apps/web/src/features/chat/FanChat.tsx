@@ -5,6 +5,7 @@ import { chatTextLimit } from "@krikbuzz/shared";
 import { useAppDispatch, useAppSelector } from "@/lib/hooks";
 import { useDemoQuery } from "@/features/matches/matchApi";
 import { chatApi, receiveChat } from "./chatApi";
+import { Skeleton, skeletonStyles } from "@/components/Skeleton";
 import styles from "@/components/MatchPanel.module.css";
 import chat from "./FanChat.module.css";
 
@@ -98,7 +99,24 @@ export default function FanChat() {
           Couldn’t load chat. <button onClick={() => refetch()}>Retry</button>
         </p>
       )}
-      {!data && !isError && <p role="status">Loading chat…</p>}
+      {!data && !isError && (
+        <div aria-busy="true">
+          <span className={skeletonStyles.srOnly} role="status">
+            Loading chat…
+          </span>
+          <div className={skeletonStyles.stack} style={{ gap: 14, marginTop: 12 }}>
+            {Array.from({ length: 3 }, (_, i) => (
+              <div key={i} className={skeletonStyles.stack} style={{ gap: 7 }}>
+                <div className={skeletonStyles.rowBetween}>
+                  <Skeleton width={i % 2 === 0 ? 104 : 84} height={12} />
+                  <Skeleton width={38} height={11} />
+                </div>
+                <Skeleton width={i === 1 ? "74%" : "92%"} height={13} />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
       {data?.messages.length === 0 && <p>No messages yet. Start the conversation.</p>}
       <ol
         className={chat.messages}
