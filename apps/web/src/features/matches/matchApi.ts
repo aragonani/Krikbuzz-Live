@@ -4,8 +4,10 @@ import type {
   CommentaryMessage,
   LiveMatch,
   Leaderboard,
+  SummaryMessage,
 } from "@krikbuzz/shared";
 import { ballApi } from "./ballApi";
+import { summaryApi } from "@/features/ai/summaryApi";
 import { chatApi, receiveChat } from "@/features/chat/chatApi";
 import { predictionApi } from "@/features/predictions/predictionApi";
 import { baseApi } from "@/lib/api/baseApi";
@@ -14,6 +16,7 @@ type Demo = { match: LiveMatch; connected: boolean };
 type MatchFrame =
   | BallMessage
   | CommentaryMessage
+  | SummaryMessage
   | (Leaderboard & { type: "leaderboard" })
   | (ChatMessage & { type: "chat" });
 
@@ -64,6 +67,7 @@ export const { useDemoQuery } = baseApi.injectEndpoints({
           current.onopen = () => {
             dispatch(predictionApi.util.invalidateTags(["Picks", "Standings"]));
             dispatch(chatApi.util.invalidateTags(["Chat"]));
+            dispatch(summaryApi.util.invalidateTags(["Summaries"]));
             updateCachedData((draft) => {
               draft.connected = true;
             });
@@ -71,6 +75,14 @@ export const { useDemoQuery } = baseApi.injectEndpoints({
           current.onmessage = ({ data }) => {
             const frame: MatchFrame = JSON.parse(data);
             if (frame.matchId !== "demo") return;
+            if (frame.type === "summary") {
+              dispatch(
+                summaryApi.util.upsertQueryEntries([
+                  { endpointName: "summaries", arg: undefined, value: { summaries: [frame] } },
+                ]),
+              );
+              return;
+            }
             if (frame.type === "commentary") {
               dispatch(
                 ballApi.util.updateQueryData("balls", seq, ({ balls }) => {

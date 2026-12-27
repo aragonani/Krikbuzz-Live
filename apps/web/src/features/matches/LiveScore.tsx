@@ -17,6 +17,14 @@ export default function LiveScore() {
   const { data, isLoading, error, isFetching, refetch } = useDemoQuery();
   const match = data?.match;
   useEffect(() => {
+    if (!match) return;
+    try {
+      localStorage.setItem("krikbuzz-score-v1", JSON.stringify({ match, savedAt: Date.now() }));
+    } catch {
+      /* The live score still works with browser storage disabled. */
+    }
+  }, [match]);
+  useEffect(() => {
     if (match || isFetching) return;
     const retry = setTimeout(refetch, 2500);
     return () => clearTimeout(retry);

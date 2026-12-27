@@ -1,5 +1,11 @@
 import { EventEmitter } from "node:events";
-import type { BallMessage, CommentaryMessage, Delivery, Leaderboard } from "@krikbuzz/shared";
+import type {
+  BallMessage,
+  CommentaryMessage,
+  Delivery,
+  Leaderboard,
+  SummaryMessage,
+} from "@krikbuzz/shared";
 import { applyDelivery, scoreboard, type State } from "../../cricket/scoring";
 import { logger } from "../../lib/logger";
 import { Ball } from "../balls/ball.model";
@@ -11,6 +17,7 @@ export const deliveries = new EventEmitter<{
   ball: [BallMessage];
   leaderboard: [Leaderboard];
   commentary: [CommentaryMessage];
+  summary: [SummaryMessage];
 }>();
 
 function randomDelivery(match: State): Delivery {

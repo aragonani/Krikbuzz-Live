@@ -4,6 +4,11 @@
   gap: 6px;
   margin-top: 12px;
 }
+.suggestions span:not(:empty) {
+  flex-basis: 100%;
+  font-size: 14px;
+  color: #b4ed9c;
+}
 .suggestions button {
   background: #102019;
   border: 1px solid #486d55;

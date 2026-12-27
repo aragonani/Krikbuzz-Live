@@ -82,3 +82,13 @@ export type CommentaryMessage = {
 
 // Live deliveries and the last replayed delivery also carry the current innings card.
 export type BallMessage = BallEvent & { createdAt: string; card?: InningsCard };
+
+export type SummaryMessage = {
+  type: "summary";
+  matchId: string;
+  cycle: number;
+  innings: number;
+  summary: string;
+  highlights: string[];
+  source: "groq" | "local";
+};

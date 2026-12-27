@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { answerQuestion } from "../ai/ask";
+import { InningsSummary } from "../ai/inningsSummary.model";
 import { requireUser } from "../../middleware/auth";
 import { Match } from "./match.model";
 import { scoreboard } from "../../cricket/scoring";
@@ -31,6 +32,18 @@ export function matchRouter(secret: string, groqKey?: string) {
     }
     const balls = await ballHistory(req.params.id, since, match.seq);
     res.json({ balls });
+  });
+
+  router.get("/:id/summaries", async (req, res) => {
+    const matchId = req.params.id;
+    if (!(await Match.exists({ _id: matchId })))
+      return res.status(404).json({ error: "Match not found" });
+    const summaries = await InningsSummary.find({ matchId })
+      .sort({ cycle: -1, innings: -1 })
+      .limit(2)
+      .select("-_id matchId cycle innings summary highlights source")
+      .lean();
+    return res.json({ summaries: summaries.map((s) => ({ ...s, type: "summary" })) });
   });
 
   router.post("/:id/ask", async (req, res) => {
