@@ -13,7 +13,7 @@ import { predictionApi } from "./predictionApi";
 import { Skeleton, skeletonStyles } from "@/components/Skeleton";
 import styles from "./Predictions.module.css";
 
-function PickForm({ target }: { target: PickTarget }) {
+function PickForm({ target, connected }: { target: PickTarget; connected: boolean }) {
   const [bucket, select] = useState<PickInput["bucket"]>();
   const [predict, { data, isLoading, error }] = predictionApi.usePredictMutation();
   if (data) return <p role="status">Locked in · {data.prediction.bucket} runs</p>;
@@ -21,7 +21,7 @@ function PickForm({ target }: { target: PickTarget }) {
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        if (bucket && !isLoading) void predict({ ...target, bucket });
+        if (bucket && !isLoading && connected) void predict({ ...target, bucket });
       }}
     >
       <div className={styles.options} role="group" aria-label="Predicted runs">
@@ -37,8 +37,8 @@ function PickForm({ target }: { target: PickTarget }) {
           </button>
         ))}
       </div>
-      <button className={styles.submit} disabled={!bucket || isLoading}>
-        {isLoading ? "Saving…" : "Lock in prediction"}
+      <button className={styles.submit} disabled={!bucket || isLoading || !connected}>
+        {isLoading ? "Saving…" : connected ? "Lock in prediction" : "Reconnecting…"}
       </button>
       {error && (
         <p role="alert">
@@ -169,14 +169,14 @@ export default function Predictions() {
           </p>
         )}
         <p>10 pts for the right range, 3 for a neighbouring range. One pick per over.</p>
-        {!connected || !target ? (
-          <p role="status">Waiting for the live score…</p>
-        ) : !user ? (
+        {!user ? (
           <a className={styles.submit} href="#account">
             Sign in to predict
           </a>
         ) : user.role !== "fan" ? (
           <p>Only fan accounts can predict.</p>
+        ) : !target ? (
+          <p role="status">Waiting for the live score…</p>
         ) : picks.isError ? (
           <p role="alert">
             Couldn’t load picks. <button onClick={() => picks.refetch()}>Retry</button>
@@ -194,7 +194,11 @@ export default function Predictions() {
         ) : saved ? (
           <p role="status">Locked in · {saved.bucket} runs</p>
         ) : (
-          <PickForm key={[target.cycle, target.innings, target.over].join("-")} target={target} />
+          <PickForm
+            key={[target.cycle, target.innings, target.over].join("-")}
+            target={target}
+            connected={connected}
+          />
         )}
         {history.length > 0 && (
           <div className={styles.results}>
