@@ -4,6 +4,7 @@ import { deliveryLine } from "../../cricket/deliveryLine";
 import { logger } from "../../lib/logger";
 import { Ball } from "../balls/ball.model";
 import { deliveries } from "../matches/simulator";
+import { Match } from "../matches/match.model";
 import { groqJson, GroqError } from "./groq";
 
 // Keep commentary grounded even when a model imagines a shot, a milestone or a player.
@@ -49,6 +50,8 @@ export function startCommentary(key: string) {
   const cache = new Map<string, Promise<string[]>>();
   let active = 0;
   let retryAt = 0;
+  let scanning = false;
+  let stopped = false;
   async function enrich(ball: BallEvent) {
     const outcome = deliveryLine(ball);
     let reactions = cache.get(outcome);
@@ -85,5 +88,37 @@ export function startCommentary(key: string) {
     }
   }
   deliveries.on("ball", enrich);
-  return () => deliveries.off("ball", enrich);
+  async function retryPending() {
+    if (scanning || stopped || Date.now() < retryAt || active >= 2) return;
+    scanning = true;
+    try {
+      for (const match of await Match.find().select("_id seq").lean()) {
+        const pending = await Ball.find({
+          matchId: match._id,
+          seq: { $lte: match.seq },
+          commentarySource: { $ne: "groq" },
+        })
+          .sort({ seq: 1 })
+          .limit(100)
+          .lean();
+        for (const ball of pending) {
+          if (stopped || Date.now() < retryAt) break;
+          await enrich(ball as BallEvent);
+        }
+      }
+    } catch {
+      logger.error("Could not retry pending commentary");
+    } finally {
+      scanning = false;
+    }
+  }
+  const timer = setInterval(() => {
+    void retryPending();
+  }, 5000);
+  void retryPending();
+  return () => {
+    stopped = true;
+    clearInterval(timer);
+    deliveries.off("ball", enrich);
+  };
 }

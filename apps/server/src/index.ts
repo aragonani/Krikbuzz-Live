@@ -8,6 +8,7 @@ import { attachMatchHub } from "./modules/matches/hub";
 import { startCommentary } from "./modules/ai/commentary";
 import { startSummaries } from "./modules/ai/summary";
 import { startPush } from "./modules/notifications/push";
+import { createRelay } from "./modules/matches/redisRelay";
 
 async function main() {
   const env = readEnv(process.env);
@@ -16,27 +17,31 @@ async function main() {
   if (!env.GROQ_API_KEY)
     logger.warn("Using local commentary, match questions and the basic chat filter without Groq");
   const { VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT } = env;
+  const isWriter = env.SIMULATOR_ENABLED === "true";
   const stopPush =
-    VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY && VAPID_SUBJECT
+    isWriter && VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY && VAPID_SUBJECT
       ? startPush(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY)
       : undefined;
+  const relay = env.REDIS_URL ? await createRelay(env.REDIS_URL) : undefined;
   const server = createApp(
     env.CLIENT_ORIGIN,
     env.JWT_SECRET,
     env.GROQ_API_KEY,
-    stopPush ? VAPID_PUBLIC_KEY : undefined,
+    VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY && VAPID_SUBJECT ? VAPID_PUBLIC_KEY : undefined,
+    isWriter,
   ).listen(env.PORT);
-  const stopHub = attachMatchHub(server);
-  const stopSummaries = startSummaries(env.GROQ_API_KEY);
-  const stopCommentary = env.GROQ_API_KEY && startCommentary(env.GROQ_API_KEY);
-  const stopDemo = startDemo();
+  const stopHub = attachMatchHub(server, relay);
+  const stopSummaries = isWriter && startSummaries(env.GROQ_API_KEY);
+  const stopCommentary = isWriter && env.GROQ_API_KEY && startCommentary(env.GROQ_API_KEY);
+  const stopDemo = isWriter ? startDemo() : () => Promise.resolve();
   server.once("listening", () => logger.info({ port: env.PORT }, "API listening"));
   const shutdown = () => {
     const drained = stopDemo();
     if (stopCommentary) stopCommentary();
     stopHub();
-    stopSummaries();
+    if (stopSummaries) stopSummaries();
     stopPush?.();
+    void relay?.close();
     server.close(() => {
       void drained.then(disconnectDatabase).finally(() => process.exit(0));
     });

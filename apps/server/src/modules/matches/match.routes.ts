@@ -11,9 +11,9 @@ import { predictionRouter } from "../predictions/prediction.routes";
 
 const askSchema = z.object({ question: z.string().trim().min(1).max(300) });
 
-export function matchRouter(secret: string, groqKey?: string) {
+export function matchRouter(secret: string, groqKey?: string, writer = true) {
   const router = Router();
-  router.use(predictionRouter(secret));
+  router.use(predictionRouter(secret, writer));
   router.get("/", async (_req, res) => {
     const matches = await Match.find().lean();
     res.json({ matches: matches.map(scoreboard) });
@@ -57,6 +57,7 @@ export function matchRouter(secret: string, groqKey?: string) {
   });
 
   router.post("/:id/simulate", requireUser(secret, "admin"), async (req, res) => {
+    if (!writer) return res.status(503).json({ error: "Simulator is disabled on this instance" });
     const ball = await advanceMatch(String(req.params.id));
     if (!ball) {
       res.status(404).json({ error: "Match not found" });

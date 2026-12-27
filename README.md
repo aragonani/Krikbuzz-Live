@@ -116,6 +116,16 @@ Approved messages arrive as `type: "chat"` with `id`, `matchId`, `userId`, `name
 
 With the app running, use `npm run test:ws` or pass an HTTP(S) origin, for example `npm run test:ws -- http://localhost:4000`. The test opens 50 sockets, checks three consecutive live balls per client, disconnects one fan for two deliveries, then checks replay and the next live ball against a connected fan. It reports median, p95 and worst latency. Every measured receipt must take less than 1,000 ms from the server's ball creation timestamp. Synchronize client and server clocks for remote tests. Replayed messages are excluded from latency measurements.
 
+## Redis with two API instances
+
+Set `REDIS_URL=redis://127.0.0.1:6379` in the environment of both API processes and point both to the same MongoDB database. Set `SIMULATOR_ENABLED=true` on exactly one process and `SIMULATOR_ENABLED=false` on the other, with distinct `PORT` values. The second instance rejects admin simulation. The web proxy targets one instance through `API_ORIGIN`; a deployment load balancer must forward WebSocket upgrades.
+
+Redis pub/sub fans out committed ball, chat, commentary, leaderboard and summary events. During Redis disruption the hub disconnects clients so they reconnect and replay committed balls from MongoDB. Pub/sub is ephemeral and this setup requires proper coordination of the single writer. Prediction submissions must be routed to the writer because their cutoff is serialized by an in-process queue. Secondary instances return 503 for prediction submissions.
+
+To run the two-process test in PowerShell, set `TEST_MONGODB_URI` and `TEST_REDIS_URI` to local services and run `npm test`. The test uses a temporary MongoDB database and a unique Redis channel. It opens 50 clients across both instances and checks live delivery, reconnect to the other instance, missed-ball replay and chat. A temporary TCP proxy interrupts only the writer's Redis connections, then verifies resynchronization and replay while the Redis server stays running. The other existing WebSocket test runs independently.
+
+For commentary, saved balls that do not yet have Groq commentary are retried in the background when a writer starts and at five-second intervals. Existing generated reactions are reused for identical outcomes. The live feed includes a local factual line immediately. Groq outages, persistent rate limits, insufficient throughput or a missing key can leave AI commentary pending indefinitely.
+
 ## Database tests
 
 Set `TEST_MONGODB_URI` in your shell to include the MongoDB suite. The tests create and remove a uniquely named database on this server. Use a local test instance with those permissions. CI supplies MongoDB 8.
