@@ -8,11 +8,15 @@ import { queueWrite } from "../matches/writeQueue";
 import { Prediction } from "./prediction.model";
 import { standings } from "./predictions";
 
-export function predictionRouter(secret: string) {
+export function predictionRouter(secret: string, writer = true) {
   const router = Router();
   const fan = requireUser(secret, "fan");
 
   router.post("/:id/predictions", fan, async (req, res) => {
+    if (!writer)
+      return res
+        .status(503)
+        .json({ error: "Predictions must be submitted to the simulator instance" });
     const parsed = predictionSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: "Invalid innings, over or bucket" });
     const { cycle, innings, over, bucket } = parsed.data;

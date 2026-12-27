@@ -54,7 +54,17 @@ async function replay(matchId: string, fan: Fan) {
   }
 }
 
-export function attachMatchHub(server: Server) {
+export function attachMatchHub(
+  server: Server,
+  relay?: {
+    publish: (type: string, payload: unknown) => void;
+    isReady: () => boolean;
+    subscribe: (
+      handler: (type: string, payload: unknown) => void,
+      disconnected: () => void,
+    ) => () => void;
+  },
+) {
   const hub = new WebSocketServer({ server, path: "/ws", maxPayload: 1024 });
   const rooms = new Map<string, Set<Fan>>();
   const awaitingPong = new Set<WebSocket>();
@@ -89,13 +99,51 @@ export function attachMatchHub(server: Server) {
       else socket.send(json);
     }
   }
-  chatEvents.on("chat", broadcastChat);
-  deliveries.on("ball", broadcast);
-  deliveries.on("commentary", broadcastUpdate);
-  deliveries.on("summary", broadcastUpdate);
-  deliveries.on("leaderboard", broadcastBoard);
+  const localBall = (ball: BallMessage) => {
+    broadcast(ball);
+    relay?.publish("ball", ball);
+  };
+  const localChat = (message: ChatMessage) => {
+    broadcastChat(message);
+    relay?.publish("chat", message);
+  };
+  const localCommentary = (message: CommentaryMessage) => {
+    broadcastUpdate(message);
+    relay?.publish("commentary", message);
+  };
+  const localSummary = (message: SummaryMessage) => {
+    broadcastUpdate(message);
+    relay?.publish("summary", message);
+  };
+  const localBoard = (board: Leaderboard) => {
+    broadcastBoard(board);
+    relay?.publish("leaderboard", board);
+  };
+  const stopRelay = relay?.subscribe(
+    (type, payload) => {
+      if (type === "resync") {
+        for (const socket of hub.clients) socket.terminate();
+      } else if (type === "ball") broadcast(payload as BallMessage);
+      else if (type === "chat") broadcastChat(payload as ChatMessage);
+      else if (type === "commentary" || type === "summary")
+        broadcastUpdate(payload as CommentaryMessage | SummaryMessage);
+      else if (type === "leaderboard") broadcastBoard(payload as Leaderboard);
+    },
+    () => {
+      for (const socket of hub.clients) socket.terminate();
+    },
+  );
+  chatEvents.on("chat", localChat);
+  deliveries.on("ball", localBall);
+  deliveries.on("commentary", localCommentary);
+  deliveries.on("summary", localSummary);
+  deliveries.on("leaderboard", localBoard);
   hub.on("connection", (socket, request) => {
     socket.on("error", () => socket.terminate());
+    if (relay && !relay.isReady()) {
+      socket.close(1013, "Redis unavailable");
+      return;
+    }
     const params = new URL(request.url!, "http://localhost").searchParams;
     const matchId = params.get("matchId");
     const since = parseSince(params.get("since") ?? undefined);
@@ -135,11 +183,12 @@ export function attachMatchHub(server: Server) {
   }, 20000);
   return () => {
     clearInterval(heartbeat);
-    chatEvents.off("chat", broadcastChat);
-    deliveries.off("ball", broadcast);
-    deliveries.off("commentary", broadcastUpdate);
-    deliveries.off("summary", broadcastUpdate);
-    deliveries.off("leaderboard", broadcastBoard);
+    stopRelay?.();
+    chatEvents.off("chat", localChat);
+    deliveries.off("ball", localBall);
+    deliveries.off("commentary", localCommentary);
+    deliveries.off("summary", localSummary);
+    deliveries.off("leaderboard", localBoard);
     hub.close();
     for (const socket of hub.clients) socket.terminate();
   };
