@@ -14,6 +14,24 @@ test("health contract returns status ok", async () => {
   assert.equal(healthResponseSchema.safeParse(response.body).success, true);
 });
 
+test("readiness reports unavailable dependencies without changing liveness", async () => {
+  let ready = false;
+  const api = request(
+    createApp(
+      "http://localhost:3000",
+      randomBytes(32).toString("hex"),
+      undefined,
+      undefined,
+      true,
+      () => ready,
+    ),
+  );
+  await api.get("/api/ready").expect(503, { status: "unavailable" });
+  await api.get("/api/health").expect(200, { status: "ok" });
+  ready = true;
+  await api.get("/api/ready").expect(200, { status: "ok" });
+});
+
 test("malformed JSON and oversized bodies return client errors", async () => {
   const malformed = await request(app)
     .post("/api/missing")

@@ -14,6 +14,7 @@ export async function groqJson<T>(
   system: string,
   text: string,
   schema: ZodType<T>,
+  model = "openai/gpt-oss-20b",
 ) {
   let response: Response;
   try {
@@ -22,7 +23,7 @@ export async function groqJson<T>(
       headers: { Authorization: "Bearer " + groqKey, "Content-Type": "application/json" },
       signal: AbortSignal.timeout(4000),
       body: JSON.stringify({
-        model: "openai/gpt-oss-20b",
+        model,
         temperature: 0,
         reasoning_effort: "low",
         max_completion_tokens: 512,

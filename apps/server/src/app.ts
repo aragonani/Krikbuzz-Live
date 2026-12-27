@@ -13,11 +13,15 @@ export function createApp(
   groqKey?: string,
   pushKey?: string,
   writer = true,
+  ready: () => boolean = () => true,
 ) {
   const app = express();
   app.disable("x-powered-by");
   app.use(cors({ origin: clientOrigin }));
   app.use(express.json({ limit: "16kb" }));
+  app.get("/api/ready", (_req, res) =>
+    ready() ? res.json({ status: "ok" }) : res.status(503).json({ status: "unavailable" }),
+  );
   app.use("/api/health", healthRouter);
   app.use("/api/auth", authRouter(secret));
   app.use("/api/matches", matchRouter(secret, groqKey, writer));
