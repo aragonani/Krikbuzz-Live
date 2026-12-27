@@ -1,19 +1,9 @@
 "use client";
 
 import type { BallEvent } from "@krikbuzz/shared";
-import { baseApi } from "@/lib/api/baseApi";
 import { useDemoQuery } from "./matchApi";
+import { ballApi } from "./ballApi";
 import styles from "./BallFeed.module.css";
-
-const { useBallsQuery } = baseApi.injectEndpoints({
-  endpoints: (build) => ({
-    balls: build.query<{ balls: BallEvent[] }, number>({
-      // Keep seq as the cache key even while the first 20 deliveries share since=0.
-      query: (seq) => `/matches/demo/balls?since=${Math.max(0, seq - 20)}`,
-      keepUnusedDataFor: 0,
-    }),
-  }),
-});
 
 function describe(ball: BallEvent) {
   if (ball.isWicket) return "Wicket";
@@ -34,7 +24,7 @@ export default function BallFeed() {
     isFetching,
     isError,
     refetch,
-  } = useBallsQuery(seq ?? 0, { skip: seq === undefined });
+  } = ballApi.useBallsQuery(seq ?? 0, { skip: seq === undefined });
   const balls = (currentData ?? previousData)?.balls.slice().reverse() ?? [];
   return (
     <section className={styles.feed} aria-labelledby="feed-title">
@@ -80,9 +70,10 @@ export default function BallFeed() {
                       : ball.runs + ball.extras}
               </div>
               <div className={styles.detail}>
-                <strong>{describe(ball)}</strong>
+                <strong>{ball.commentary ?? describe(ball)}</strong>
                 <span>
                   {ball.bowler} to {ball.batsman}
+                  {ball.commentarySource === "groq" && <small aria-label="AI commentary">AI</small>}
                 </span>
               </div>
               <div className={styles.total}>

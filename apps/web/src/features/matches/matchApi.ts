@@ -1,11 +1,21 @@
-import type { BallMessage, ChatMessage, LiveMatch, Leaderboard } from "@krikbuzz/shared";
+import type {
+  BallMessage,
+  ChatMessage,
+  CommentaryMessage,
+  LiveMatch,
+  Leaderboard,
+} from "@krikbuzz/shared";
+import { ballApi } from "./ballApi";
 import { chatApi, receiveChat } from "@/features/chat/chatApi";
 import { predictionApi } from "@/features/predictions/predictionApi";
 import { baseApi } from "@/lib/api/baseApi";
 
 type Demo = { match: LiveMatch; connected: boolean };
 type MatchFrame =
-  BallMessage | (Leaderboard & { type: "leaderboard" }) | (ChatMessage & { type: "chat" });
+  | BallMessage
+  | CommentaryMessage
+  | (Leaderboard & { type: "leaderboard" })
+  | (ChatMessage & { type: "chat" });
 
 export const { useDemoQuery } = baseApi.injectEndpoints({
   endpoints: (build) => ({
@@ -61,6 +71,18 @@ export const { useDemoQuery } = baseApi.injectEndpoints({
           current.onmessage = ({ data }) => {
             const frame: MatchFrame = JSON.parse(data);
             if (frame.matchId !== "demo") return;
+            if (frame.type === "commentary") {
+              dispatch(
+                ballApi.util.updateQueryData("balls", seq, ({ balls }) => {
+                  const ball = balls.find((b) => b.seq === frame.seq);
+                  if (ball) {
+                    ball.commentary = frame.commentary;
+                    ball.commentarySource = "groq";
+                  }
+                }),
+              );
+              return;
+            }
             if (frame.type === "chat") {
               dispatch(receiveChat(frame));
               return;

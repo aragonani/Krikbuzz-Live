@@ -1,5 +1,5 @@
 import type { Server } from "node:http";
-import type { BallMessage, ChatMessage, Leaderboard } from "@krikbuzz/shared";
+import type { BallMessage, ChatMessage, CommentaryMessage, Leaderboard } from "@krikbuzz/shared";
 import { WebSocket, WebSocketServer } from "ws";
 import { logger } from "../../lib/logger";
 import { ballHistory, parseSince } from "../balls/ball.model";
@@ -71,7 +71,10 @@ export function attachMatchHub(server: Server) {
     }
   }
   function broadcastChat(message: ChatMessage) {
-    const json = JSON.stringify({ type: "chat", ...message });
+    broadcastUpdate({ type: "chat", ...message });
+  }
+  function broadcastUpdate(message: CommentaryMessage | (ChatMessage & { type: "chat" })) {
+    const json = JSON.stringify(message);
     for (const { socket } of rooms.get(message.matchId) ?? []) {
       if (socket.readyState !== WebSocket.OPEN) continue;
       if (socket.bufferedAmount > 1024 * 1024) socket.terminate();
@@ -80,6 +83,7 @@ export function attachMatchHub(server: Server) {
   }
   chatEvents.on("chat", broadcastChat);
   deliveries.on("ball", broadcast);
+  deliveries.on("commentary", broadcastUpdate);
   deliveries.on("leaderboard", broadcastBoard);
   hub.on("connection", (socket, request) => {
     socket.on("error", () => socket.terminate());
@@ -124,6 +128,7 @@ export function attachMatchHub(server: Server) {
     clearInterval(heartbeat);
     chatEvents.off("chat", broadcastChat);
     deliveries.off("ball", broadcast);
+    deliveries.off("commentary", broadcastUpdate);
     deliveries.off("leaderboard", broadcastBoard);
     hub.close();
     for (const socket of hub.clients) socket.terminate();

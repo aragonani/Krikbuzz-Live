@@ -82,6 +82,14 @@
 }
 .detail {
   min-width: 0;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.detail small {
+  margin-left: 6px;
+  color: #b4ed9c;
+  font-weight: bold;
+  letter-spacing: 0.05em;
 }
 .detail strong {
   color: #f4f8f3;

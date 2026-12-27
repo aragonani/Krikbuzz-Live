@@ -38,6 +38,7 @@ const ballSchema = new Schema(
     isWicket: { type: Boolean, default: false },
     isLegal: { type: Boolean, required: true },
     commentary: String,
+    commentarySource: { type: String, enum: ["local", "groq"] },
   },
   { timestamps: true },
 );

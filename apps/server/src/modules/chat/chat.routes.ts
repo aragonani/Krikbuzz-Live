@@ -6,7 +6,8 @@ import { requireUser } from "../../middleware/auth";
 import { Match } from "../matches/match.model";
 import { User } from "../users/user.model";
 import { Chat } from "./chat.model";
-import { ModerationError, obviousAbuse, shouldBlock } from "./moderation";
+import { GroqError } from "../ai/groq";
+import { obviousAbuse, shouldBlock } from "./moderation";
 
 export const chatEvents = new EventEmitter<{ chat: [ChatMessage] }>();
 
@@ -82,8 +83,8 @@ export function chatRouter(secret: string, groqKey?: string) {
     } catch (error) {
       logger.warn(
         {
-          reason: error instanceof ModerationError ? error.reason : "unknown",
-          status: error instanceof ModerationError ? error.status : undefined,
+          reason: error instanceof GroqError ? error.reason : "unknown",
+          status: error instanceof GroqError ? error.status : undefined,
         },
         "Chat moderation unavailable",
       );
