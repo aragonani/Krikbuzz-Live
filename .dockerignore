@@ -1,0 +1,17 @@
+**/node_modules
+**/.next
+**/dist
+**/coverage
+**/*.tsbuildinfo
+.git
+.github
+.codex
+.agents
+.aws
+**/.npmrc
+**/*.pem
+**/*.key
+**/.env
+**/.env.*
+!**/.env.example
+npm-debug.log*

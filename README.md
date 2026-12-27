@@ -17,6 +17,8 @@ A live cricket match centre in development. The workspace contains a Next.js cli
 
 The API starts listening only after it connects to MongoDB. `PORT` changes its port. If changed, set `API_ORIGIN` for the web process before development or build, for example `http://localhost:4001`. `CLIENT_ORIGIN` controls API CORS. Next.js forwards `/api` requests and `/ws` upgrades to `API_ORIGIN`, which defaults to `http://localhost:4000`. Production hosting must support long-lived WebSocket upgrades on that path.
 
+For a containerized local deployment rehearsal, production configuration and release checks, see [DEPLOYMENT.md](DEPLOYMENT.md). The Docker Compose configuration binds the proxy to localhost and is intended for local verification.
+
 ## Watch the demo
 
 Open the home page without signing in. The API starts a simulated India vs Australia T20 under match ID `demo` and generates a delivery immediately and every 2.5 seconds. No seed or admin request is needed. The match keeps running without spectators while the API and MongoDB are available. Run one API instance. On restart it resumes from MongoDB.
@@ -35,7 +37,7 @@ Open the match in two browser tabs and sign in as a fan in one. Send a message a
 
 With `GROQ_API_KEY` empty, the demo shows **Basic filter active**. A small local list catches some common insults and threats, including some Hindi and Hinglish terms. This mode can miss contextual abuse and flag harmless uses of words. It makes no AI requests.
 
-To enable AI moderation, add `GROQ_API_KEY` to the server's ignored `apps/server/.env` file and restart the API. Keep this key server-side. After the local filter, the API sends the submitted text to [Groq Chat Completions](https://console.groq.com/docs/api-reference) for a decision. Blocked messages return 422. A provider failure, invalid verdict or four-second timeout returns 503. Neither case stores or broadcasts the message. The test suite mocks Groq and needs no provider credentials.
+To enable AI moderation, add `GROQ_API_KEY` to the server's ignored `apps/server/.env` file and restart the API. Keep this key server-side. After the local filter, the API sends the submitted text to [Groq Chat Completions](https://console.groq.com/docs/api-reference) using the preview `openai/gpt-oss-safeguard-20b` moderation model. Commentary and question classification continue using `openai/gpt-oss-20b`. Blocked messages return 422. A provider failure, rate limit, invalid verdict or four-second timeout returns 503. Neither case stores or broadcasts the message. The test suite mocks Groq and needs no provider credentials.
 
 Each fan can submit five valid chat requests in a rolling ten-second window across rooms. Moderated attempts count, including rejections and provider outages. A sixth request returns 429 with a `Retry-After` header and `retryAfter` in seconds. The form keeps the draft while the fan waits.
 
@@ -89,6 +91,7 @@ Set two different passwords in `apps/server/.env` before running `npm run seed` 
 | `POST /api/auth/login`                | JSON with `email`, `password`. Returns 200 with `{ token, user }`, or 401 for invalid credentials.                                                                                                           |
 | `GET /api/auth/me`                    | Requires `Authorization: Bearer <token>`. Returns `{ user }` with the current role.                                                                                                                          |
 | `GET /api/matches`                    | Public. Returns `{ matches }` including the current score, innings card, cycle and latest sequence.                                                                                                          |
+| `GET /api/ready`                      | Returns 200 when the MongoDB connection and configured Redis relay report ready, otherwise 503. The required health endpoint remains a process liveness check.                                               |
 | `POST /api/matches/:id/ask`           | Public. Send `{"question":"Who is the top scorer?"}` (1–300 characters). Returns 200 with `{ "answer": "..." }` including refusals, 400 for malformed input or 404 for an unknown match.                     |
 | `POST /api/matches/:id/predictions`   | Fan token. Send `{"innings":1,"over":1,"bucket":"6-10"}` for the second over. Optional `cycle` rejects stale picks. Returns 201, 400 for invalid input or 409 for a closed, duplicate or out-of-window pick. |
 | `GET /api/matches/:id/predictions`    | Fan token. Returns the caller's `{ predictions }` for this match and any advance pick for the next cycle.                                                                                                    |
@@ -146,10 +149,12 @@ npm test
 - Phase 7 adds live fan chat, stored history, per-account rate limiting, a basic local filter and optional Groq moderation.
 - Phase 8 adds asynchronous commentary, stored updates, public match questions and a mobile question form.
 - Phase 9 adds innings summaries, a PWA with an offline scorecard, voice questions and optional Web Push wicket alerts.
-- Redis scaling and public deployment remain pending.
+- Redis fan-out and reconnect replay are implemented. A public deployment and verification through its public origin remain pending.
 
 ## AI usage log
 
 Phase 9 used Codex for implementation and tests and Ponytail for complexity review. Groq receives an innings score and candidate facts. The server validates the response template and three distinct fact indices before substituting the actual match figures.
 
-Codex assisted with setup, authentication, MongoDB models, scoring, simulation, WebSocket replay, mobile UI, predictions, chat, commentary, Q&A, documentation and tests through Phase 8. Ponytail guided complexity reviews. Groq GPT-OSS 20B handles optional moderation, commentary reactions and question classification. Tests mock responses, malformed output, delays and provider failure. Live Phase 8 smoke checks exercised commentary and classification and also encountered HTTP 429 rate limits.
+Phase 11 used Codex for container configuration, deployment documentation, readiness checks and tests. Ponytail was used for code complexity review. A subsequent moderation fix uses Groq's GPT-OSS Safeguard 20B preview model, tested with a greeting and an insult.
+
+Codex assisted with setup, authentication, MongoDB models, scoring, simulation, WebSocket replay, mobile UI, predictions, chat, commentary, Q&A, documentation and tests through Phase 8. Ponytail guided complexity reviews. Tests mock responses, malformed output, delays and provider failure. Live Phase 8 smoke checks exercised commentary and classification and also encountered HTTP 429 rate limits.

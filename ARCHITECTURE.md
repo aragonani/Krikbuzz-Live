@@ -2,6 +2,8 @@
 
 The monorepo contains Next.js and Express applications plus a shared contracts package. The browser loads the Next.js application, which forwards HTTP requests under `/api` to an Express server. The Express server connects to MongoDB before accepting requests. Redux Toolkit creates a store per provider instance, and RTK Query provides the client API layer.
 
+The local container deployment uses an Nginx proxy as the same-origin entry point. It routes `/api/*` and `/ws` directly to Express and forwards the remaining requests to Next.js. MongoDB and Redis remain on the private Compose network. The proxy is bound to localhost and does not terminate TLS. See [DEPLOYMENT.md](DEPLOYMENT.md) for public-hosting requirements.
+
 ```mermaid
 flowchart LR
     Browser --> Next[Next.js application]

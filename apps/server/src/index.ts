@@ -1,5 +1,5 @@
 import "dotenv/config";
-import { connectDatabase, disconnectDatabase } from "./config/database";
+import { connectDatabase, disconnectDatabase, databaseConnected } from "./config/database";
 import { logger } from "./lib/logger";
 import { createApp } from "./app";
 import { readEnv } from "./config/env";
@@ -29,6 +29,7 @@ async function main() {
     env.GROQ_API_KEY,
     VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY && VAPID_SUBJECT ? VAPID_PUBLIC_KEY : undefined,
     isWriter,
+    () => databaseConnected() && (!relay || relay.isReady()),
   ).listen(env.PORT);
   const stopHub = attachMatchHub(server, relay);
   const stopSummaries = isWriter && startSummaries(env.GROQ_API_KEY);

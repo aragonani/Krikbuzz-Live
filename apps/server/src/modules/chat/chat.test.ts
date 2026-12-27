@@ -47,7 +47,7 @@ test("Groq receives only the message and a separate policy, and must return a bo
     assert.equal(url, "https://api.groq.com/openai/v1/chat/completions");
     assert.equal(new Headers(init.headers).get("Authorization"), "Bearer " + key);
     const body = JSON.parse(String(init.body));
-    assert.equal(body.model, "openai/gpt-oss-20b");
+    assert.equal(body.model, "openai/gpt-oss-safeguard-20b");
     assert.equal(body.reasoning_effort, "low");
     assert.equal(body.messages[0].role, "system");
     assert.deepEqual(body.messages.slice(1), [{ role: "user", content: input }]);

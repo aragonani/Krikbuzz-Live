@@ -20,3 +20,7 @@ export async function connectDatabase(uri: string, dbName?: string) {
 export async function disconnectDatabase() {
   await mongoose.disconnect();
 }
+
+export function databaseConnected() {
+  return mongoose.connection.readyState === 1;
+}

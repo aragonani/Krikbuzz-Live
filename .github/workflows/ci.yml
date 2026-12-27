@@ -10,6 +10,10 @@ jobs:
         image: mongo:8.0
         ports:
           - 27017:27017
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -23,4 +27,19 @@ jobs:
       - run: npm test
         env:
           TEST_MONGODB_URI: mongodb://127.0.0.1:27017
+          TEST_REDIS_URI: redis://127.0.0.1:6379
       - run: npm run build
+      - name: Start isolated deployment rehearsal
+        run: docker compose -p krikbuzz-ci up --build -d --wait --wait-timeout 180
+        env:
+          JWT_SECRET: ci-only-ephemeral-signing-secret-for-tests-12345
+      - name: Check HTTP and WebSocket proxy
+        run: |
+          curl --retry 20 --retry-delay 1 --retry-all-errors --fail http://127.0.0.1:3080/api/ready
+          curl --retry 20 --retry-delay 1 --retry-all-errors --fail http://127.0.0.1:3080/
+          npm run test:ws -- http://127.0.0.1:3080
+      - name: Remove isolated deployment containers and test volume
+        if: always()
+        run: docker compose -p krikbuzz-ci down --volumes --remove-orphans
+        env:
+          JWT_SECRET: ci-only-ephemeral-signing-secret-for-tests-12345
