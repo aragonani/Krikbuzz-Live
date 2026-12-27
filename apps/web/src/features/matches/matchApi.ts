@@ -10,7 +10,7 @@ import { ballApi } from "./ballApi";
 import { summaryApi } from "@/features/ai/summaryApi";
 import { chatApi, receiveChat } from "@/features/chat/chatApi";
 import { predictionApi } from "@/features/predictions/predictionApi";
-import { baseApi } from "@/lib/api/baseApi";
+import { baseApi, buildWsUrl } from "@/lib/api/baseApi";
 
 type Demo = { match: LiveMatch; connected: boolean };
 type MatchFrame =
@@ -43,8 +43,7 @@ export const { useDemoQuery } = baseApi.injectEndpoints({
         let delay = 500;
 
         function connect() {
-          const url = new URL("/ws", window.location.href);
-          url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+          const url = buildWsUrl("/ws");
           url.searchParams.set("matchId", "demo");
           url.searchParams.set("since", String(seq));
           const current = new WebSocket(url);

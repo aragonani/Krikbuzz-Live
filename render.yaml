@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: krikbuzz-api
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build -w @krikbuzz/shared && npm run build -w @krikbuzz/server
+    startCommand: npm run start -w @krikbuzz/server
+    healthCheckPath: /api/ready
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "4000"
+      - key: SIMULATOR_ENABLED
+        value: "true"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: MONGODB_URI
+        sync: false
+      - key: CLIENT_ORIGIN
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: VAPID_SUBJECT
+        sync: false
