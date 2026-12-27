@@ -9,6 +9,7 @@ import { Ball } from "../balls/ball.model";
 import { Match } from "../matches/match.model";
 import { advanceMatch, deliveries } from "../matches/simulator";
 import { startCommentary } from "./commentary";
+import { ReactionCache } from "./reactionCache.model";
 const uri = process.env.TEST_MONGODB_URI;
 test(
   "rate limited balls recover from durable history after worker restart",
@@ -39,6 +40,11 @@ test(
     );
     stop();
     ok = true;
+    const stopCooling = startCommentary("fake");
+    await new Promise((r) => setTimeout(r, 100));
+    assert.equal(mock.mock.callCount(), 1, "provider cooldown must survive a worker restart");
+    stopCooling();
+    await ReactionCache.updateMany({}, { $set: { retryAt: new Date(0) } });
     const update = once(deliveries, "commentary", { signal: AbortSignal.timeout(4000) });
     const stopRestarted = startCommentary("fake");
     t.after(stopRestarted);

@@ -11,9 +11,12 @@ import { applyDelivery, scoreboard } from "../../cricket/scoring";
 import { Ball } from "../balls/ball.model";
 import { Match } from "../matches/match.model";
 import { attachMatchHub } from "../matches/hub";
-import { advanceMatch } from "../matches/simulator";
+import { advanceMatch, deliveries } from "../matches/simulator";
 import { answerQuestion, classifyQuestion } from "./ask";
-import { generateReactions, startCommentary } from "./commentary";
+import { generateReactions, reactionKey, startCommentary } from "./commentary";
+import { ReactionCache } from "./reactionCache.model";
+import { groqJson, GroqError } from "./groq";
+import { z } from "zod";
 
 const key = randomUUID();
 const api = request(createApp("http://localhost:3000", randomUUID()));
@@ -81,6 +84,29 @@ test("commentary only accepts language grounded in this outcome", async (t) => {
   assert.deepEqual(JSON.parse(body.messages[1].content), six);
   response = reply({ reactions: ["What a wicket!"] });
   await assert.rejects(generateReactions(event, key));
+});
+
+test("reaction cache keys distinguish all scoring outcomes", () => {
+  assert.notEqual(reactionKey(event), reactionKey({ ...event, runs: 0 }));
+  assert.notEqual(reactionKey(event), reactionKey({ ...event, isWicket: true }));
+  assert.notEqual(
+    reactionKey({ ...event, runs: 0, extras: 1, extraType: "wide" }),
+    reactionKey({ ...event, runs: 0, extras: 1, extraType: "no-ball" }),
+  );
+  assert.equal(reactionKey(event), reactionKey({ ...event, seq: 100, batsman: "Another batter" }));
+});
+
+test("Groq 429 exposes retry-after without exposing provider data", async (t) => {
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ error: "private detail" }, { status: 429, headers: { "retry-after": "42" } }),
+  );
+  await assert.rejects(groqJson(key, "system", "input", z.object({})), (error: unknown) => {
+    assert.ok(error instanceof GroqError);
+    assert.equal(error.status, 429);
+    assert.equal(error.retryAfterMs, 42000);
+    assert.equal(error.message, "Groq unavailable");
+    return true;
+  });
 });
 
 const uri = process.env.TEST_MONGODB_URI;
@@ -175,5 +201,84 @@ test(
     const ball = JSON.parse(String((await once(replay, "message"))[0]));
     assert.equal(ball.commentarySource, "groq");
     assert.equal(ball.commentary, "Six! What a hit!");
+  },
+);
+
+test(
+  "pending commentary is recovered after a rate limit and a worker restart",
+  { skip: !uri && "Set TEST_MONGODB_URI to enable", timeout: 15000 },
+  async (t) => {
+    const dbName = "krikbuzz_test_" + randomUUID();
+    await connectDatabase(uri!, dbName);
+    let stop = () => {};
+    t.after(async () => {
+      stop();
+      try {
+        if (mongoose.connection.name === dbName) await mongoose.connection.dropDatabase();
+      } finally {
+        await disconnectDatabase();
+      }
+    });
+
+    await Ball.create(event);
+    await advanceMatch("demo");
+    let signalRequest!: () => void;
+    const requested = new Promise<void>((resolve) => {
+      signalRequest = resolve;
+    });
+    const fetch = t.mock.method(globalThis, "fetch", async () => {
+      signalRequest();
+      return Response.json({}, { status: 429, headers: { "retry-after": "60" } });
+    });
+    stop = startCommentary(key);
+    await requested;
+    // Wait for the failed request to settle before stopping the first worker.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    stop();
+    assert.equal(
+      (await Ball.findOne({ matchId: "demo", seq: 1 }).lean())?.commentarySource,
+      "local",
+    );
+
+    fetch.mock.mockImplementation(async () => reply({ reactions: ["What a hit!"] }));
+    assert.ok(
+      (await ReactionCache.findById("quota:v1").lean())!.retryAt!.getTime() > Date.now() + 59000,
+    );
+    stop = startCommentary(key);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.equal(fetch.mock.callCount(), 1, "restart must honor persisted provider cooldown");
+    stop();
+    await ReactionCache.updateMany({}, { $set: { retryAt: new Date(0) } });
+    const update = once(deliveries, "commentary", { signal: AbortSignal.timeout(5000) });
+    stop = startCommentary(key);
+    const [frame] = await update;
+    assert.deepEqual(frame, {
+      type: "commentary",
+      matchId: "demo",
+      seq: 1,
+      commentary: "Six! What a hit!",
+    });
+    const saved = await Ball.findOne({ matchId: "demo", seq: 1 }).lean().orFail();
+    assert.equal(saved.commentarySource, "groq");
+    assert.equal(saved.commentary, frame.commentary);
+
+    stop();
+    const next = applyDelivery(state, six).event;
+    await Ball.create(next);
+    await advanceMatch("demo");
+    await ReactionCache.updateOne(
+      { _id: "quota:v1" },
+      { $set: { retryAt: new Date(Date.now() + 60000) } },
+    );
+    const cachedUpdate = once(deliveries, "commentary", { signal: AbortSignal.timeout(5000) });
+    stop = startCommentary();
+    const [cachedFrame] = await cachedUpdate;
+    assert.equal(cachedFrame.seq, 2);
+    assert.equal(cachedFrame.commentary, "Six! What a hit!");
+    assert.equal(
+      fetch.mock.callCount(),
+      2,
+      "persistent cache must work without another provider request or key",
+    );
   },
 );

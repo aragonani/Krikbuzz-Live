@@ -33,7 +33,7 @@ async function main() {
   ).listen(env.PORT);
   const stopHub = attachMatchHub(server, relay);
   const stopSummaries = isWriter && startSummaries(env.GROQ_API_KEY);
-  const stopCommentary = isWriter && env.GROQ_API_KEY && startCommentary(env.GROQ_API_KEY);
+  const stopCommentary = isWriter && startCommentary(env.GROQ_API_KEY);
   const stopDemo = isWriter ? startDemo() : () => Promise.resolve();
   server.once("listening", () => logger.info({ port: env.PORT }, "API listening"));
   const shutdown = () => {
