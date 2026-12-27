@@ -43,7 +43,7 @@ Each fan can submit five valid chat requests in a rolling ten-second window acro
 
 ## Commentary and Ask the match
 
-In **Ball by ball**, each new delivery has an immediate factual line. With the same server-side `GROQ_API_KEY` set, the API adds a short reaction in the background. An **AI** label identifies enriched lines. Only the delivery outcome goes to Groq, and identical outcomes reuse generated alternatives. Slow, invalid or rate-limited requests leave the factual line available. No key is required to follow the match.
+In **Ball by ball**, each new delivery has an immediate factual line. With the same server-side `GROQ_API_KEY` set, the API adds a short reaction in the background. An **AI** label identifies enriched lines. Only the delivery outcome goes to Groq. Validated reactions for identical outcomes are stored in MongoDB and reused across restarts, including during provider outages. Slow, invalid or rate-limited requests leave the factual line available. No key is required to follow the match.
 
 Use **Ask the match** without signing in. Try “Who is the top scorer?”, “What happened on the last ball?” or “How many runs are needed to win?” Each answer is a snapshot. Top scorer covers the current match across both innings unless you specify “this innings”. Score, run rate, wickets, extras and boundaries refer to the current innings. The chase and result depend on the state of play.
 
@@ -127,7 +127,7 @@ Redis pub/sub fans out committed ball, chat, commentary, leaderboard and summary
 
 To run the two-process test in PowerShell, set `TEST_MONGODB_URI` and `TEST_REDIS_URI` to local services and run `npm test`. The test uses a temporary MongoDB database and a unique Redis channel. It opens 50 clients across both instances and checks live delivery, reconnect to the other instance, missed-ball replay and chat. A temporary TCP proxy interrupts only the writer's Redis connections, then verifies resynchronization and replay while the Redis server stays running. The other existing WebSocket test runs independently.
 
-For commentary, saved balls that do not yet have Groq commentary are retried in the background when a writer starts and at five-second intervals. Existing generated reactions are reused for identical outcomes. The live feed includes a local factual line immediately. Groq outages, persistent rate limits, insufficient throughput or a missing key can leave AI commentary pending indefinitely.
+For commentary, saved balls that do not yet have Groq commentary are retried in the background when a writer starts and at five-second intervals. The worker honors Groq's `Retry-After` header, persists its 429 cooldown, and uses exponential backoff with jitter for failures. Cached outcomes remain available during a cooldown and without a key. The live feed includes a local factual line immediately. A missing key or sustained provider failure for an uncached outcome can leave AI commentary pending indefinitely. Monitor pending ball counts and oldest pending age.
 
 ## Database tests
 

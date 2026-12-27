@@ -4,6 +4,7 @@ export class GroqError extends Error {
   constructor(
     readonly reason: "provider" | "timeout" | "network" | "invalid_response",
     readonly status?: number,
+    readonly retryAfterMs?: number,
   ) {
     super("Groq unavailable");
   }
@@ -39,7 +40,22 @@ export async function groqJson<T>(
       error instanceof Error && error.name === "TimeoutError" ? "timeout" : "network",
     );
   }
-  if (!response.ok) throw new GroqError("provider", response.status);
+  if (!response.ok) {
+    const retry = response.headers.get("retry-after");
+    const seconds = retry && /^\d+(?:\.\d+)?$/.test(retry) ? Number(retry) : null;
+    const timestamp = retry && seconds === null ? Date.parse(retry) : NaN;
+    const retryAfterMs =
+      seconds !== null
+        ? seconds * 1000
+        : Number.isFinite(timestamp)
+          ? Math.max(0, timestamp - Date.now())
+          : undefined;
+    throw new GroqError(
+      "provider",
+      response.status,
+      Number.isFinite(retryAfterMs) ? retryAfterMs : undefined,
+    );
+  }
   try {
     const result = await response.json();
     return schema.parse(JSON.parse(result.choices[0].message.content));

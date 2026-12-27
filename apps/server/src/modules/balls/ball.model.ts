@@ -45,6 +45,8 @@ const ballSchema = new Schema(
 
 ballSchema.index({ matchId: 1, seq: 1 }, { unique: true });
 ballSchema.index({ matchId: 1, cycle: 1, innings: 1, over: 1 });
+// Supports the background scan for committed balls that still need AI commentary.
+ballSchema.index({ matchId: 1, commentarySource: 1, seq: 1 });
 export const Ball = model("Ball", ballSchema);
 
 export function parseSince(value: unknown) {
