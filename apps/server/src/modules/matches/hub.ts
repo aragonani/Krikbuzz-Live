@@ -1,10 +1,11 @@
 import type { Server } from "node:http";
-import type { BallMessage, Leaderboard } from "@krikbuzz/shared";
+import type { BallMessage, ChatMessage, Leaderboard } from "@krikbuzz/shared";
 import { WebSocket, WebSocketServer } from "ws";
 import { logger } from "../../lib/logger";
 import { ballHistory, parseSince } from "../balls/ball.model";
 import { Match } from "./match.model";
 import { deliveries } from "./simulator";
+import { chatEvents } from "../chat/chat.routes";
 
 type Frame = { seq: number; json: string };
 type Fan = { socket: WebSocket; seq: number; pending: Frame[] | null; latestBoard?: string };
@@ -69,6 +70,15 @@ export function attachMatchHub(server: Server) {
       else if (fan.socket.readyState === WebSocket.OPEN) fan.socket.send(json);
     }
   }
+  function broadcastChat(message: ChatMessage) {
+    const json = JSON.stringify({ type: "chat", ...message });
+    for (const { socket } of rooms.get(message.matchId) ?? []) {
+      if (socket.readyState !== WebSocket.OPEN) continue;
+      if (socket.bufferedAmount > 1024 * 1024) socket.terminate();
+      else socket.send(json);
+    }
+  }
+  chatEvents.on("chat", broadcastChat);
   deliveries.on("ball", broadcast);
   deliveries.on("leaderboard", broadcastBoard);
   hub.on("connection", (socket, request) => {
@@ -112,6 +122,7 @@ export function attachMatchHub(server: Server) {
   }, 20000);
   return () => {
     clearInterval(heartbeat);
+    chatEvents.off("chat", broadcastChat);
     deliveries.off("ball", broadcast);
     deliveries.off("leaderboard", broadcastBoard);
     hub.close();

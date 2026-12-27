@@ -17,6 +17,10 @@ flowchart LR
     Simulator -->|Over or innings ends| Settlement
     Settlement <-->|Read deliveries and score picks| Mongo
     Settlement -->|Standings| Hub
+    API -->|Reserve chat slot| Mongo
+    API -->|Message text| Filter[Local filter and optional Groq review]
+    Filter -->|Approved chat| Mongo
+    API -->|Saved chat| Hub
     Hub -->|Read checkpoint and replay| Mongo
     Browser <-->|WebSocket /ws via Next.js| Hub
 ```
@@ -71,6 +75,14 @@ The sixth legal ball or an innings-ending delivery marks the match checkpoint wi
 
 The leaderboard groups scored predictions for the current cycle by user, orders by points, exact picks and finally user ID, and joins display names. A scored zero counts as played. A void pick has no award. During replay the hub keeps just the newest board and sends it after the buffered balls. RTK Query refreshes private picks after scoring and reloads both views on connection.
 
+## Fan chat
+
+The endpoint validates a fan token, message and match before reserving a slot. MongoDB atomically checks and appends to a hidden, sorted array of the last five request timestamps on each user. Once the array fills, its oldest entry must be at least ten seconds old for another request to succeed. Tabs and API restarts share that limit. Counting attempts before moderation bounds provider calls per fan.
+
+The local filter checks obvious abuse. With a key configured, Groq reviews the remaining message text using a separate system policy. Only a validated boolean approval permits storage. The chat handler runs independently of the simulator write queue, so moderation latency affects the sender without delaying a delivery. MongoDB stores each approved message with a snapshot of its author's display name. The API broadcasts it to the matching socket room after insertion.
+
+The socket carries chat alongside balls and standings. Chat has an independent MongoDB ID. RTK Query merges the POST receipt, live events and history by ID, ordered by descending creation time then ID. The client refreshes the latest 50 messages on reconnect. A longer outage can leave older messages outside this window. The server retains the underlying match history across demo cycles.
+
 ## Operating limits
 
 Run one API process. Multiple timers would accelerate the match and the in-memory hub only reaches local sockets. For multiple instances, elect one simulator writer, publish committed deliveries through Redis and keep MongoDB for replay. At 100,000 fans, watch outbound bandwidth, event-loop delay, open socket limits and simultaneous replay reads after outages. The 50-client check does not establish that capacity.
@@ -79,4 +91,4 @@ The hub pings clients every 20 seconds and disconnects those that miss a pong. S
 
 One in-process queue serializes submissions and deliveries. High submission volume could delay the next tick. At scale, partition writes by match, coordinate cutoffs across writers and cache a bounded leaderboard with separate personal ranks. The current implementation aggregates and sends the whole board to each subscriber.
 
-Chat, notifications, AI and public deployment are pending.
+The chat hub also needs cross-instance pub/sub when scaled out. Notifications, AI commentary, match Q&A and public deployment are pending.

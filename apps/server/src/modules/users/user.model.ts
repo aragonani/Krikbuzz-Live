@@ -14,6 +14,7 @@ const userSchema = new Schema(
     name: { type: String, required: true, trim: true, maxlength: 60 },
     passwordHash: { type: String, required: true, select: false },
     role: { type: String, enum: roles, default: "fan", required: true },
+    chatAttempts: { type: [Date], default: undefined, select: false },
   },
   { timestamps: true },
 );

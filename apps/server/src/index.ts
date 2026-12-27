@@ -10,7 +10,9 @@ async function main() {
   const env = readEnv(process.env);
   await connectDatabase(env.MONGODB_URI);
   logger.info("Connected to MongoDB");
-  const server = createApp(env.CLIENT_ORIGIN, env.JWT_SECRET).listen(env.PORT);
+  if (!env.GROQ_API_KEY)
+    logger.warn("Fan chat is using the basic local filter without AI moderation");
+  const server = createApp(env.CLIENT_ORIGIN, env.JWT_SECRET, env.GROQ_API_KEY).listen(env.PORT);
   const stopHub = attachMatchHub(server);
   const stopDemo = startDemo();
   server.once("listening", () => logger.info({ port: env.PORT }, "API listening"));

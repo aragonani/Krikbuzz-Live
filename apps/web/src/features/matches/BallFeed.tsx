@@ -8,7 +8,8 @@ import styles from "./BallFeed.module.css";
 const { useBallsQuery } = baseApi.injectEndpoints({
   endpoints: (build) => ({
     balls: build.query<{ balls: BallEvent[] }, number>({
-      query: (since) => `/matches/demo/balls?since=${since}`,
+      // Keep seq as the cache key even while the first 20 deliveries share since=0.
+      query: (seq) => `/matches/demo/balls?since=${Math.max(0, seq - 20)}`,
       keepUnusedDataFor: 0,
     }),
   }),
@@ -33,7 +34,7 @@ export default function BallFeed() {
     isFetching,
     isError,
     refetch,
-  } = useBallsQuery(Math.max(0, (seq ?? 0) - 20), { skip: seq === undefined });
+  } = useBallsQuery(seq ?? 0, { skip: seq === undefined });
   const balls = (currentData ?? previousData)?.balls.slice().reverse() ?? [];
   return (
     <section className={styles.feed} aria-labelledby="feed-title">
