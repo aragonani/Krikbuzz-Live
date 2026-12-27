@@ -4,6 +4,8 @@ import BallFeed from "@/features/matches/BallFeed";
 import Predictions from "@/features/predictions/Predictions";
 import FanChat from "@/features/chat/FanChat";
 import AskMatch from "@/features/ai/AskMatch";
+import InningsRecap from "@/features/ai/InningsRecap";
+import WicketAlerts from "@/features/notifications/WicketAlerts";
 
 export default function Home() {
   return (
@@ -29,6 +31,8 @@ export default function Home() {
       <div className="welcome" id="match-centre">
         <div className="matchColumn">
           <LiveScore />
+          <WicketAlerts />
+          <InningsRecap />
           <div className="feedColumn">
             <BallFeed />
           </div>

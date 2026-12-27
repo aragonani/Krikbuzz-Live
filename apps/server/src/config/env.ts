@@ -4,6 +4,9 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
   JWT_SECRET: z.string().trim().min(32),
   GROQ_API_KEY: z.string().trim().optional(),
+  VAPID_PUBLIC_KEY: z.string().trim().optional(),
+  VAPID_PRIVATE_KEY: z.string().trim().optional(),
+  VAPID_SUBJECT: z.string().trim().optional(),
   MONGODB_URI: z
     .string()
     .min(1)

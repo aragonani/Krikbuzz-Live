@@ -17,6 +17,14 @@ flowchart LR
     Commentary <-->|Outcome and reactions| Groq
     Commentary -->|Save line by match and sequence| Mongo
     Commentary -->|Commentary update| Hub
+    Simulator -->|Final delivery| Recap[Innings recap]
+    Recap <-->|Verified facts and selections| Groq
+    Recap --> Mongo
+    Recap -->|Saved summary| Hub
+    Simulator -->|Wickets| Push[Web Push sender]
+    Push -->|Subscriptions| Mongo
+    Push -->|Encrypted notification via push service| Worker[Service worker]
+    Worker -->|Offline page and alerts| Browser
     API <-->|Question and intent| Groq
     API -->|Scorecard or delivery aggregation| Mongo
     API -->|Fan picks| Mongo
@@ -97,6 +105,14 @@ After MongoDB saves an enriched line, the hub sends a commentary update to that 
 
 Ask reads the match checkpoint once. Common phrases map directly to supported topics. Other eligible questions go to Groq as untrusted text. Only a validated intent can select a predefined calculation. The API never uses model text as an answer or a MongoDB query. It uses the checkpoint for current totals, the exact sequence for last ball and a cycle-scoped aggregation through that sequence for top scorer. Summing batter runs excludes extras and sorting includes tied leaders. An unsupported topic or invalid classification gets a refusal. The classifier can still misunderstand wording, so answers name their scope and the UI offers known questions.
 
+## Phase 9 fan features
+
+After a committed final ball, an asynchronous listener uses the attached innings card while the simulator can move on. The server accepts a restricted sentence containing placeholders and three distinct indices into verified highlights. The final text uses figures from the completed innings. Provider failure selects a local recap. The unique match, cycle and innings index makes writes idempotent. RTK Query merges live summaries with the latest two from HTTP upon connection.
+
+The app stores the last public scorecard and timestamp in local storage. The service worker caches only the fallback HTML and icons. A failed home navigation serves the saved view. Authenticated responses and chat stay outside that cache. Voice recognition supplies editable text to the existing Ask form.
+
+Fan subscriptions are unique per match and browser endpoint. The API validates HTTPS push service hosts and key formats. Wicket events trigger background Web Push with a 60-second TTL, up to eight concurrent sends per wicket and cleanup on 404 or 410. Replay never schedules alerts. Push and summary jobs are in-process and a restart can interrupt pending work. Durable jobs would require a queue or recovery process.
+
 ## Operating limits
 
 Run one API process. Multiple timers would accelerate the match and the in-memory hub only reaches local sockets. For multiple instances, elect one simulator writer, publish committed deliveries through Redis and keep MongoDB for replay. At 100,000 fans, watch outbound bandwidth, event-loop delay, open socket limits and simultaneous replay reads after outages. The 50-client check does not establish that capacity.
@@ -105,4 +121,4 @@ The hub pings clients every 20 seconds and disconnects those that miss a pong. S
 
 One in-process queue serializes submissions and deliveries. High submission volume could delay the next tick. At scale, partition writes by match, coordinate cutoffs across writers and cache a bounded leaderboard with separate personal ranks. The current implementation aggregates and sends the whole board to each subscriber.
 
-Chat and commentary also need cross-instance pub/sub when scaled out. The public question endpoint shares provider quota with chat and commentary. Add deployment-level request limits before exposing it to heavy traffic. Notifications and public deployment are pending.
+Chat, recaps and commentary also need cross-instance pub/sub when scaled out. The public question endpoint shares provider quota with chat, recaps and commentary. Add deployment-level request limits before exposing it to heavy traffic. Public deployment is pending.

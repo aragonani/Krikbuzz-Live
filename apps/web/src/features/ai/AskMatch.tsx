@@ -4,6 +4,7 @@ import { useState } from "react";
 import { baseApi } from "@/lib/api/baseApi";
 import panel from "@/components/MatchPanel.module.css";
 import styles from "./AskMatch.module.css";
+import VoiceQuestion from "./VoiceQuestion";
 
 const { useAskMutation } = baseApi.injectEndpoints({
   endpoints: (build) => ({
@@ -43,6 +44,7 @@ export default function AskMatch() {
             {label}
           </button>
         ))}
+        <VoiceQuestion onText={setQuestion} disabled={isLoading} />
       </div>
       <form
         className={panel.compose}

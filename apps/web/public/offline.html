@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Saved scorecard · Krikbuzz Live</title>
+    <style>
+      body {
+        background: #0b1514;
+        color: #f4f8f3;
+        font:
+          16px/1.5 Arial,
+          sans-serif;
+        margin: 0 auto;
+        padding: 24px 16px;
+        max-width: 540px;
+      }
+      main {
+        background: #14241f;
+        padding: 20px;
+        border: 1px solid #375347;
+        border-radius: 20px;
+      }
+      strong,
+      a {
+        color: #b4ed9c;
+      }
+      h1 {
+        font-size: 26px;
+        margin: 12px 0;
+      }
+      p {
+        color: #c4d4ca;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 14px;
+        margin-bottom: 16px;
+      }
+      th,
+      td {
+        padding: 8px 0;
+        border-bottom: 1px solid #375347;
+        text-align: right;
+      }
+      th:first-child,
+      td:first-child {
+        text-align: left;
+      }
+      a {
+        display: inline-block;
+        padding: 14px 0;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <strong>KRIKBUZZ · OFFLINE</strong>
+      <h1>Saved scorecard</h1>
+      <p id="saved">No saved score yet. Open the match once while connected.</p>
+      <section id="score"></section>
+      <a href="/">Reconnect to live match →</a>
+    </main>
+    <script>
+      function append(parent, tag, text) {
+        const el = document.createElement(tag);
+        el.textContent = text;
+        parent.append(el);
+        return el;
+      }
+      const score = document.getElementById("score");
+      function table(rows) {
+        const table = append(score, "table", "");
+        rows.forEach((row, i) => {
+          const tr = append(table, "tr", "");
+          row.forEach((value) => append(tr, i ? "td" : "th", value));
+        });
+      }
+      try {
+        const { match: m, savedAt } = JSON.parse(localStorage.getItem("krikbuzz-score-v1"));
+        document.getElementById("saved").textContent =
+          "Last saved " +
+          new Date(savedAt).toLocaleString() +
+          " · Match " +
+          m.cycle +
+          " · Innings " +
+          m.innings;
+        append(score, "h2", m.battingTeam + " " + m.runs + "/" + m.wickets + " (" + m.overs + ")");
+        append(score, "p", "Run rate " + m.runRate + " · Extras " + m.card.extras);
+        if (m.result || m.target)
+          append(
+            score,
+            "p",
+            m.result ||
+              "Target " + m.target + " · Need " + m.runsNeeded + " from " + m.ballsLeft + " balls",
+          );
+        table([
+          ["Batting", "Runs", "Balls", "4s", "6s"],
+          ...m.card.batters.map((b) => [
+            b.name + (b.out ? "" : " *"),
+            b.runs,
+            b.balls,
+            b.fours,
+            b.sixes,
+          ]),
+        ]);
+        append(score, "p", "* Not out");
+        table([
+          ["Bowling", "Overs", "Runs", "Wkts"],
+          ...m.card.bowlers.map((b) => [
+            b.name,
+            Math.floor(b.legalBalls / 6) + "." + (b.legalBalls % 6),
+            b.runs,
+            b.wickets,
+          ]),
+        ]);
+      } catch {
+        /* First visit or storage disabled. */
+      }
+      window.addEventListener("online", () => location.replace("/"));
+    </script>
+  </body>
+</html>

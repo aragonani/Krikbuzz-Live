@@ -47,6 +47,15 @@ Use **Ask the match** without signing in. Try “Who is the top scorer?”, “W
 
 Common questions work locally. With a key, the server sends unfamiliar wording to Groq for classification. Only server code supplies names and figures from MongoDB. Predictions about the future, past matches, individual player lookups and unrelated questions are outside the supported topics. If the provider is unavailable, try a suggested question.
 
+## Innings recaps, offline access and alerts
+
+- **Innings recap** appears below the scoreboard after an innings ends. Expand either of the last two completed innings to see its score, target or result and exactly three highlights. Groq composes a constrained opening and selects highlights from scorecard facts. Without a usable response, the server saves a local recap.
+- **Offline scorecard** works on localhost or HTTPS in browsers with service workers and local storage. Visit the home page online, wait for the score and worker to load, then disconnect and reopen the home page. The read-only scorecard includes a timestamp, innings, batting, bowling and chase details. Reconnecting reloads the live page. Install the app through your browser’s install option where available.
+- **Voice input** is available in Ask the match. Select **Use microphone**, speak in English, review or edit the transcript and press **Ask**. Recognition uses the browser’s speech service with Indian English selected. Browser support and microphone permission are required. The API only receives the submitted question text.
+- **Wicket alerts** require a configured server, a fan account and a browser supporting Web Push. Sign in, select **Turn on** and grant notification permission. Alerts are tied to this browser and continue across sign-out and demo cycles. Use **Turn off** on the same device to unsubscribe. Clicking an alert opens or focuses the match.
+
+For a fresh development environment, run `npm run push:setup` once after copying the environment example and before starting the API. This appends a stable VAPID key pair to the ignored server environment file. Keep the private key secret. Configure `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` on the deployed API. Use a public HTTPS contact URL or a valid `mailto:` address for the subject. The local default is unsuitable for Apple Push. Missing push configuration disables alerts while offline access remains available.
+
 ## Commands
 
 | Command                | Purpose                                                                  |
@@ -91,13 +100,15 @@ Set two different passwords in `apps/server/.env` before running `npm run seed` 
 
 Signup accepts a display name of 1–60 characters and a password of at least 8 characters and at most 72 UTF-8 bytes. Invalid request bodies return 400. The web client keeps the access token in memory. Sign-out or page reload clears the local session. A previously issued token expires after one hour.
 
+The public `GET /api/matches/:id/summaries` endpoint returns `{ summaries }` newest first, limited to two. `GET /api/matches/push-key` returns `{ publicKey }` or a null public key. Fan-authenticated `POST /api/matches/:id/subscriptions` accepts a browser subscription with `endpoint` and `keys`. `DELETE` on the same path accepts `{ endpoint }`. Successful writes return 204.
+
 ## WebSocket contract and latency test
 
 Open `ws://localhost:3000/ws?matchId=demo&since=42` to receive deliveries after 42 in order, followed by live deliveries. The Express port also serves this path. Use `wss://` over HTTPS. Scores are public. No subscription message or token is required. Start with the latest `seq` from `GET /api/matches` to skip older history.
 
 Delivery messages include `type: "ball"`, `matchId`, `seq`, `createdAt`, delivery details and the resulting `score`. Live frames and the last replay frame include the innings `card`. The default cursor is zero. Unknown matches, missing match IDs, duplicate parameters and invalid or future cursors close with code 1008.
 
-The same socket sends `type: "leaderboard"` with the public standings after scoring picks. Its `seq` identifies the closing delivery. Only ball frames advance the replay cursor. Refresh standings and personal picks over HTTP when reconnecting.
+The same socket sends `type: "summary"` after saving a recap. Merge recaps by match, cycle and innings. The socket sends `type: "leaderboard"` with the public standings after scoring picks. Its `seq` identifies the closing delivery. Only ball frames advance the replay cursor. Refresh recaps, standings and personal picks over HTTP when reconnecting.
 
 New ball frames include `commentary` and `commentarySource` (`local` or `groq`). A later `{ type: "commentary", matchId, seq, commentary }` updates the matching delivery in place. Keep the ball cursor unchanged. HTTP history and replay include the latest saved text.
 
@@ -124,8 +135,11 @@ npm test
 - Phase 6 adds next-over picks, automatic scoring, personal results and a live leaderboard. The API uses innings 1 or 2, zero-based over indices and buckets `0-5`, `6-10` or `11+`. The screen numbers overs from 1.
 - Phase 7 adds live fan chat, stored history, per-account rate limiting, a basic local filter and optional Groq moderation.
 - Phase 8 adds asynchronous commentary, stored updates, public match questions and a mobile question form.
-- Upcoming work includes notifications and public deployment.
+- Phase 9 adds innings summaries, a PWA with an offline scorecard, voice questions and optional Web Push wicket alerts.
+- Redis scaling and public deployment remain pending.
 
 ## AI usage log
+
+Phase 9 used Codex for implementation and tests and Ponytail for complexity review. Groq receives an innings score and candidate facts. The server validates the response template and three distinct fact indices before substituting the actual match figures.
 
 Codex assisted with setup, authentication, MongoDB models, scoring, simulation, WebSocket replay, mobile UI, predictions, chat, commentary, Q&A, documentation and tests through Phase 8. Ponytail guided complexity reviews. Groq GPT-OSS 20B handles optional moderation, commentary reactions and question classification. Tests mock responses, malformed output, delays and provider failure. Live Phase 8 smoke checks exercised commentary and classification and also encountered HTTP 429 rate limits.

@@ -6,6 +6,7 @@ const summarySchema = new Schema(
     cycle: { type: Number, required: true, min: 1, validate: Number.isSafeInteger },
     innings: { type: Number, required: true, enum: [1, 2] },
     summary: { type: String, required: true, trim: true },
+    source: { type: String, enum: ["local", "groq"], default: "local" },
     highlights: {
       type: [{ type: String, required: true, trim: true }],
       validate: (items: string[]) => items.length === 3,

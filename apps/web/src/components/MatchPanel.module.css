@@ -69,3 +69,18 @@
   opacity: 0.6;
   cursor: default;
 }
+.panel details {
+  margin-top: 14px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.panel summary {
+  color: #b4ed9c;
+  cursor: pointer;
+  padding: 10px 0;
+  border-top: 1px solid #375347;
+  font-weight: bold;
+}
+.panel ul {
+  padding-left: 18px;
+}
