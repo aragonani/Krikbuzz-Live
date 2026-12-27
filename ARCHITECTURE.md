@@ -1,13 +1,15 @@
 # Architecture
 
-The monorepo contains Next.js and Express applications plus a shared contracts package. The browser loads the Next.js application, which forwards HTTP requests under `/api` to an Express server. The Express server connects to MongoDB before accepting requests. Redux Toolkit creates a store per provider instance, and RTK Query provides the client API layer.
+The monorepo contains Next.js and Express applications plus a shared contracts package. Redux Toolkit creates a store per provider instance, and RTK Query provides the client API layer. The API connects to MongoDB and, when configured, Redis before accepting requests.
+
+By default the browser uses relative `/api` and `/ws` paths. The Next.js rewrites target `API_ORIGIN` in local development, while the container proxy routes those paths directly. When `NEXT_PUBLIC_API_ORIGIN` is set at build time, RTK Query and the WebSocket client use that public API origin directly. The server's `CLIENT_ORIGIN` supplies the allowed CORS origin for HTTP. The public variable is embedded in the frontend build and must not contain secrets.
 
 The local container deployment uses an Nginx proxy as the same-origin entry point. It routes `/api/*` and `/ws` directly to Express and forwards the remaining requests to Next.js. MongoDB and Redis remain on the private Compose network. The proxy is bound to localhost and does not terminate TLS. See [DEPLOYMENT.md](DEPLOYMENT.md) for public-hosting requirements.
 
 ```mermaid
 flowchart LR
     Browser --> Next[Next.js application]
-    Next -->|HTTP /api| API[Express API]
+    Browser -->|HTTP /api via proxy or direct API origin| API[Express API]
     Timer[2.5 second timer] --> Simulator
     API -->|Admin advance| Simulator
     Simulator --> Scoring[Pure scoring engine]
@@ -38,7 +40,7 @@ flowchart LR
     Filter -->|Approved chat| Mongo
     API -->|Saved chat| Hub
     Hub -->|Read checkpoint and replay| Mongo
-    Browser <-->|WebSocket /ws via Next.js| Hub
+    Browser <-->|WebSocket /ws via proxy or direct API origin| Hub
 ```
 
 Backend features live under `apps/server/src/modules` and frontend features under `apps/web/src/features`. Shared contracts include role names, login and signup schemas, and prediction buckets. The API waits for MongoDB indexes and initializes the demo match before listening. The health endpoint reports process liveness.
@@ -62,6 +64,7 @@ Redux keeps the session in memory. Reloading the page requires signing in again.
 | Chat             | User reference and message text. History is indexed by match, creation time and ID.                                                          |
 | InningsSummary   | One summary with three highlights per match, cycle and innings.                                                                              |
 | PushSubscription | One entry per match and endpoint. Subscription keys and endpoints are excluded from default queries.                                         |
+| ReactionCache    | Versioned delivery-outcome keys store validated AI reactions and retry metadata. A separate key records the shared 429 cooldown.             |
 
 ## Scoring and replay
 
@@ -74,7 +77,7 @@ The simulator chooses a weighted random outcome. The pure function `applyDeliver
 
 ## WebSocket handoff
 
-RTK Query loads the demo snapshot once and opens a same-origin socket using its sequence. The Express process owns one hub. Both timer and admin deliveries publish after the checkpoint succeeds. The hub serializes each live ball once and sends it to that match's subscribers.
+RTK Query loads the demo snapshot once and opens a socket using its sequence. The socket targets the configured public API origin, or the page origin when the setting is absent. Each Express process owns one hub. Both timer and admin deliveries publish after the checkpoint succeeds. The hub serializes each live ball once and sends it to that match's subscribers.
 
 1. Register the socket in the match room before reading the checkpoint. Buffer live frames for this fan during replay.
 2. Read the checkpoint and stream the indexed range `since < seq <= checkpoint` from MongoDB in order. The last replayed frame includes the checkpoint's innings card.
@@ -123,4 +126,4 @@ The hub pings clients every 20 seconds and disconnects those that miss a pong. S
 
 One in-process queue serializes prediction submissions and deliveries on the writer. Prediction POST requests must be routed to the writer. Secondary instances return 503 for these requests because they cannot enforce the writer's queue. High submission volume could delay the next tick. At scale, coordinate cutoffs across writers and cache a bounded leaderboard with separate personal ranks.
 
-Chat, recaps and commentary use the same Redis relay. The public question endpoint shares provider quota with chat, recaps and commentary. Add deployment-level request limits before exposing it to heavy traffic. Public deployment is pending.
+Chat, recaps and commentary use the same Redis relay. The public question endpoint shares provider quota with chat, recaps and commentary. Add deployment-level request limits before exposing it to heavy traffic. Verify a public deployment and its latency through the actual public origin.

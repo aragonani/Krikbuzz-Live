@@ -15,13 +15,17 @@ A live cricket match centre in development. The workspace contains a Next.js cli
 4. Optionally create the two test accounts below with `npm run seed`.
 5. Run `npm run dev` from the root and open `http://localhost:3000`. The API runs on port 4000 and `GET http://localhost:3000/api/health` is forwarded to it.
 
-The API starts listening only after it connects to MongoDB. `PORT` changes its port. If changed, set `API_ORIGIN` for the web process before development or build, for example `http://localhost:4001`. `CLIENT_ORIGIN` controls API CORS. Next.js forwards `/api` requests and `/ws` upgrades to `API_ORIGIN`, which defaults to `http://localhost:4000`. Production hosting must support long-lived WebSocket upgrades on that path.
+The API starts listening only after it connects to MongoDB and, if configured, Redis. `PORT` changes its port. In the default same-origin setup, the browser uses relative `/api` and `/ws` paths. Next.js rewrites those paths to `API_ORIGIN`, which defaults to `http://localhost:4000`. Set `API_ORIGIN` for the web process before development or build if that backend address changes. The Docker rehearsal routes both paths through Nginx instead.
+
+For a split frontend and API deployment, set the web build variable `NEXT_PUBLIC_API_ORIGIN` to the API's public HTTPS origin, such as `https://your-api.example.com`, without `/api`. The browser sends HTTP requests and the WebSocket directly to that origin. This value is included in the client build and must never contain credentials. Rebuild and redeploy the frontend when it changes. On the API, set `CLIENT_ORIGIN` to the exact frontend origin for CORS. The hosting provider must support WebSocket upgrades at `/ws`.
 
 For a containerized local deployment rehearsal, production configuration and release checks, see [DEPLOYMENT.md](DEPLOYMENT.md). The Docker Compose configuration binds the proxy to localhost and is intended for local verification.
 
+For the split Vercel and Render configuration, `apps/web/vercel.json` installs the monorepo dependencies and builds the shared package before the web app. The Render Blueprint in `render.yaml` configures a Node 22 free-tier API service and requires deployment-specific environment values. Set `NEXT_PUBLIC_API_ORIGIN` to the Render API origin in the frontend build and `CLIENT_ORIGIN` to the Vercel frontend origin on the API. Never put database credentials, `JWT_SECRET` or `GROQ_API_KEY` in a public frontend variable. Confirm build settings and test the deployed HTTP and WebSocket paths on the chosen hosts. A free service that sleeps cannot keep the demo running continuously.
+
 ## Watch the demo
 
-Open the home page without signing in. The API starts a simulated India vs Australia T20 under match ID `demo` and generates a delivery immediately and every 2.5 seconds. No seed or admin request is needed. The match keeps running without spectators while the API and MongoDB are available. Run one API instance. On restart it resumes from MongoDB.
+Open the home page without signing in. The writer API starts a simulated India vs Australia T20 under match ID `demo` and attempts a delivery immediately and every 2.5 seconds. No seed or admin request is needed. The match runs without spectators while the writer and MongoDB are available. Run exactly one simulator writer. On restart it resumes from MongoDB.
 
 RTK Query fetches an initial scoreboard, then applies WebSocket updates. The page keeps its last score while reconnecting and resumes from the last consecutive sequence it received. A final score stays visible for one tick. A new innings or match then begins. Player names are illustrative and all scores are simulated.
 
@@ -121,7 +125,7 @@ With the app running, use `npm run test:ws` or pass an HTTP(S) origin, for examp
 
 ## Redis with two API instances
 
-Set `REDIS_URL=redis://127.0.0.1:6379` in the environment of both API processes and point both to the same MongoDB database. Set `SIMULATOR_ENABLED=true` on exactly one process and `SIMULATOR_ENABLED=false` on the other, with distinct `PORT` values. The second instance rejects admin simulation. The web proxy targets one instance through `API_ORIGIN`; a deployment load balancer must forward WebSocket upgrades.
+Set `REDIS_URL=redis://127.0.0.1:6379` in the environment of both local API processes and point both to the same MongoDB database. Set `SIMULATOR_ENABLED=true` on exactly one process and `SIMULATOR_ENABLED=false` on the other, with distinct `PORT` values. The second instance rejects admin simulation. A deployment load balancer must forward WebSocket upgrades and route prediction and simulation writes to the writer.
 
 Redis pub/sub fans out committed ball, chat, commentary, leaderboard and summary events. During Redis disruption the hub disconnects clients so they reconnect and replay committed balls from MongoDB. Pub/sub is ephemeral and this setup requires proper coordination of the single writer. Prediction submissions must be routed to the writer because their cutoff is serialized by an in-process queue. Secondary instances return 503 for prediction submissions.
 
@@ -149,7 +153,9 @@ npm test
 - Phase 7 adds live fan chat, stored history, per-account rate limiting, a basic local filter and optional Groq moderation.
 - Phase 8 adds asynchronous commentary, stored updates, public match questions and a mobile question form.
 - Phase 9 adds innings summaries, a PWA with an offline scorecard, voice questions and optional Web Push wicket alerts.
-- Redis fan-out and reconnect replay are implemented. A public deployment and verification through its public origin remain pending.
+- Phase 10 adds Redis fan-out, cross-instance replay tests and persistent commentary retries.
+- Phase 11 adds a containerized deployment rehearsal and readiness checks. The frontend supports a separate public API origin for Vercel and Render. Verify any public deployment, including its WebSocket route, through its actual public origin.
+- The frontend includes skeleton loading states with reduced-motion support.
 
 ## AI usage log
 
